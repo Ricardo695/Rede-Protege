@@ -21,6 +21,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#F4F6FA,#0E1524);--card:light-dark(#FFFFFF,#16203A);--ink:light-dark(#18202E,#E8EDF6);--mut:light-dark(#4A5568,#A9B6CC);--line:light-dark(#DDE3EC,#2A3757);--navy:#17305E;--navy2:light-dark(#17305E,#8FB0F0);--red:#C62828;--green:#2F855A;--amber:#B54708;--soft:light-dark(#EAF0FA,#1D2A4A)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
 h1{font-size:28px}h2{font-size:21px}h3{font-size:17px}
@@ -142,10 +143,10 @@ const EMB_DEF='data:image/webp;base64,UklGRkAzAABXRUJQVlA4WAoAAAAQAAAAAwEApwAAQU
 const APP_EMB='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 112"><path d="M10 58 Q66 -6 122 58" fill="none" stroke="#17305E" stroke-width="11" stroke-linecap="round"/><circle cx="40" cy="70" r="11" fill="#E5484D"/><circle cx="66" cy="58" r="14" fill="#46A758"/><circle cx="92" cy="70" r="11" fill="#F5C518"/><path d="M24 100 Q66 112 108 100" fill="none" stroke="#17305E" stroke-width="8" stroke-linecap="round"/></svg>');
 const emb=c=>c.emblema||APP_EMB;
 const logoHTML=(c,st)=>c.logo?`<img src="${c.logo}" alt="Timbrado do ${esc(c.nome)}" style="${st||''}">`:`<b style="font:700 20px Archivo,sans-serif;color:#17305E">${esc(c.nome)} – ${esc(c.cidade)}</b>`;
-const ORG_TIPOS=['CRAS','CREAS','Escola','Saúde','Hospital / UPA','CAPS','Delegacia','Polícia Militar','Guarda Municipal','Ministério Público','Judiciário','Defensoria Pública','Outro'];
+const ORG_TIPOS=['CRAS','CREAS','Escola','Secretaria de Educação','Cartório','Saúde','Hospital / UPA','CAPS','Delegacia','Polícia Militar','Guarda Municipal','Ministério Público','Judiciário','Defensoria Pública','Outro'];
 const TIPOS={
  fisica:{n:'Violência física / maus-tratos',org:['Hospital / UPA','Delegacia','CREAS','Ministério Público'],art:['5','13','18','98','136-III-a','136-IV']},
- sexual:{n:'Violência sexual (abuso ou exploração)',org:['Delegacia','Hospital / UPA','CREAS','Ministério Público'],art:['5','13','98','136-III-a','136-IV'],alerta:'Evite pedir detalhes à criança ou ao adolescente. A escuta especializada e o depoimento especial seguem a Lei nº 13.431/2017.'},
+ sexual:{n:'Violência sexual (abuso ou exploração)',org:['Delegacia','Hospital / UPA','CREAS','Ministério Público'],art:['5','13','98','136-III-a','136-IV'],alerta:'O Conselheiro não faz a escuta da criança ou do adolescente: ela é feita por profissional da rede de proteção (escuta especializada, Lei nº 13.431/2017). O Conselheiro ouve a família, o responsável e quem fez a denúncia.'},
  psicologica:{n:'Violência psicológica',org:['CREAS','CAPS','Saúde'],art:['5','18','98','136-III-a']},
  negligencia:{n:'Negligência / abandono',org:['CRAS','CREAS','Saúde','Escola'],art:['4','23','98','101','136-II','136-III-a']},
  escolar:{n:'Evasão ou infrequência escolar',org:['Escola','CRAS'],art:['56','101','136-III-a']},
@@ -153,7 +154,10 @@ const TIPOS={
  drogas:{n:'Uso de álcool ou outras drogas',org:['CAPS','Hospital / UPA','CREAS'],art:['98','101','136-III-a']},
  rua:{n:'Situação de rua',org:['CREAS','CRAS','Ministério Público'],art:['98','101','136-III-a','136-pu']},
  conflito:{n:'Conflito familiar / orientação aos pais',org:['CRAS'],art:['98','129','136-II']},
- saude:{n:'Falta de atendimento de saúde',org:['Saúde','Hospital / UPA'],art:['4','98','136-III-a']},
+ saude:{n:'Pedido de atendimento de saúde (consulta, psicólogo, exame)',grupo:'pedido',org:['Saúde','CAPS','Hospital / UPA'],art:['4','98','101','136-III-a']},
+ documento:{n:'Pedido de documento (certidão de nascimento, RG, CPF)',grupo:'pedido',org:['Cartório','CRAS'],art:['102','136-III-a','136-VIII']},
+ vaga:{n:'Escola negando vaga, matrícula ou documento escolar',grupo:'pedido',org:['Secretaria de Educação','Escola'],art:['53','98','136-III-a']},
+ social:{n:'Pedido de orientação de assistente social ou benefício',grupo:'pedido',org:['CRAS','CREAS'],art:['101','136-III-a']},
  judicial:{n:'Competência judicial (guarda, acolhimento)',org:['Defensoria Pública','Judiciário','Ministério Público'],art:['98','136-V','136-pu']},
  infracional:{n:'Ato infracional praticado por criança (até 11 anos)',org:['CRAS','CREAS','Escola'],art:['98','101','105','136-I']},
  outro:{n:'Outra situação',org:[],art:['98']}
@@ -178,19 +182,22 @@ const ECA={
  '105':{r:'Art. 105',t:'Ao ato infracional praticado por criança corresponderão as medidas previstas no art. 101.',k:'texto'},
  '130':{r:'Art. 130, caput',t:'Verificada a hipótese de maus-tratos, opressão ou abuso sexual impostos pelos pais ou responsável, a autoridade judiciária poderá determinar, como medida cautelar, o afastamento do agressor da moradia comum.',k:'texto'},
  '136-pu':{r:'Art. 136, parágrafo único',t:'Se, no exercício de suas atribuições, o Conselho Tutelar entender necessário o afastamento do convívio familiar, comunicará incontinenti o fato ao Ministério Público, prestando-lhe informações sobre os motivos de tal entendimento e as providências tomadas para a orientação, o apoio e a promoção social da família.',k:'texto'},
+ '53':{r:'Art. 53',t:'A criança e o adolescente têm direito à educação, assegurando-se, entre outros, o acesso à escola pública e gratuita próxima de sua residência.',k:'resumo'},
+ '102':{r:'Art. 102, caput',t:'As medidas de proteção de que trata este Capítulo serão acompanhadas da regularização do registro civil.',k:'texto'},
+ '136-VIII':{r:'Art. 136, VIII',t:'São atribuições do Conselho Tutelar: VIII - requisitar certidões de nascimento e de óbito de criança ou adolescente quando necessário.',k:'texto'},
  '136-V':{r:'Art. 136, V',t:'São atribuições do Conselho Tutelar: V - encaminhar à autoridade judiciária os casos de sua competência.',k:'texto'}
 };
 
 /* Guia de atuação: orientação de apoio baseada no ECA. Revisar com o colegiado e o regimento interno. */
 const GUIA={
  fisica:{agora:['Se há lesão ou dor, garanta primeiro o atendimento de saúde (hospital ou UPA).','Se a criança corre risco agora, acione a Polícia Militar (190) para proteção imediata.','Encaminhe à Delegacia para registro da ocorrência. O exame de corpo de delito é pedido pela autoridade policial.','Comunique o Ministério Público (notícia de fato).','Requisite acompanhamento da família ao CREAS.'],
-  nao:['Não deixe a criança sozinha com a pessoa suspeita.','Não faça acareação entre a criança e quem a agrediu.','Não prometa segredo absoluto à criança: explique que vai buscar ajuda para ela.'],
+  nao:['Não faça a escuta da criança sobre a violência: o Conselheiro ouve a família e o responsável; a escuta da criança é de profissional da rede (Lei nº 13.431/2017).','Não deixe a criança sozinha com a pessoa suspeita.','Não faça acareação entre a criança e quem a agrediu.','Não prometa segredo absoluto à criança: explique que vai buscar ajuda para ela.'],
   med:['Art. 101, II e V: acompanhamento e tratamento médico ou psicológico','Art. 129: medidas aos pais ou responsável','Se quem agrediu é pai, mãe ou responsável: o afastamento da moradia é decisão judicial (art. 130), pedida via Ministério Público']},
  sexual:{agora:['Proteja a criança: afaste-a da pessoa suspeita. Se houver risco imediato, acione a Polícia Militar (190).','Se o fato foi recente (até 72 horas), leve com urgência ao hospital ou UPA: a prevenção de infecções e a contracepção de emergência dependem do tempo.','Se foi recente, oriente a família a não dar banho nem lavar as roupas antes do atendimento, para preservar provas.','Encaminhe à Delegacia, de preferência a especializada, para registro.','Comunique imediatamente o Ministério Público.','Requisite acompanhamento ao CREAS.'],
-  nao:['Não peça para a criança contar detalhes nem repetir o relato. A escuta especializada e o depoimento especial são feitos pela rede (Lei nº 13.431/2017).','Registre só o que for dito espontaneamente, com as palavras da própria criança.','Não confronte a pessoa suspeita nem avise a ela sobre a denúncia.','Não exponha a criança na escola ou na comunidade.'],
+  nao:['O Conselheiro não faz a escuta da criança ou do adolescente: ela é feita por profissional da rede de proteção (escuta especializada, Lei nº 13.431/2017). Quem o Conselheiro ouve é a família, o responsável e quem denunciou.','Se a criança falar algo por conta própria, não faça perguntas: apenas acolha e registre as palavras dela.','Não confronte a pessoa suspeita nem avise a ela sobre a denúncia.','Não exponha a criança na escola ou na comunidade.'],
   med:['Art. 101, II, IV e V','Afastamento de quem agrediu da moradia: decisão judicial (art. 130), pedida via Ministério Público','Se entender necessário afastar a criança da família: comunique de imediato o Ministério Público (art. 136, parágrafo único)']},
- psicologica:{agora:['Ouça com calma e registre os fatos relatados.','Requisite acompanhamento da família ao CREAS.','Encaminhe ao CAPS (CAPSi) ou à saúde para atendimento psicológico.','Oriente os pais ou responsáveis (art. 129).'],
-  nao:['Não culpe a criança nem diminua o sofrimento dela.','Não oriente os pais na frente da criança se isso a expuser.'],
+ psicologica:{agora:['Ouça a família, o responsável e quem denunciou, e registre os fatos relatados.','Requisite acompanhamento da família ao CREAS.','Encaminhe ao CAPS (CAPSi) ou à saúde para atendimento psicológico.','Oriente os pais ou responsáveis (art. 129).'],
+  nao:['A escuta da criança sobre a violência é de profissional da rede, não do Conselheiro.','Não culpe a criança nem diminua o sofrimento dela.','Não oriente os pais na frente da criança se isso a expuser.'],
   med:['Art. 101, II e V','Art. 129, III, IV e VII']},
  negligencia:{agora:['Verifique se a criança está segura agora: alimentação, cuidados e um adulto responsável.','Converse com os pais ou responsáveis e oriente sobre os deveres deles (art. 129).','Requisite a inclusão da família em programas de apoio do CRAS.','Se preciso, requisite atendimento de saúde e confira a matrícula escolar.','Em negligência grave ou repetida, peça acompanhamento ao CREAS e comunique o Ministério Público.'],
   nao:['Não trate pobreza como negligência: a falta de recursos materiais, sozinha, não é motivo para afastar a criança da família (art. 23).'],
@@ -210,9 +217,18 @@ const GUIA={
  conflito:{agora:['Ouça a criança e os responsáveis, separadamente se for melhor.','Oriente os pais ou responsáveis (art. 129).','Requisite acompanhamento da família no CRAS.','Se houver violência, siga também a orientação de violência física ou psicológica.'],
   nao:['Não tome partido em disputa de guarda ou pensão: isso é da Justiça. Encaminhe à Defensoria Pública.'],
   med:['Art. 129, I, IV e VII','Art. 101, II']},
- saude:{agora:['Se for urgência, encaminhe direto ao hospital ou UPA.','Requisite o atendimento à Secretaria Municipal de Saúde, com prazo (art. 136, III, "a").','Se a requisição não for atendida, comunique o Ministério Público.'],
+ saude:{agora:['Ouça a família ou o responsável e entenda qual atendimento foi negado ou está demorando (consulta, psicólogo, exame, remédio).','Se for urgência, encaminhe direto ao hospital ou UPA.','Faça a requisição do atendimento à Secretaria Municipal de Saúde ou ao CAPS, dizendo o serviço e o prazo (art. 136, III, "a").','Entregue uma via à família e oriente a voltar ao Conselho se não for atendida.','Se a requisição não for cumprida, comunique o Ministério Público.'],
   nao:['Em risco à vida, não espere o prazo da requisição: acione a urgência.'],
   med:['Art. 101, V','Art. 136, III, "a": requisição de serviço']},
+ documento:{agora:['Ouça a família e veja qual documento falta (certidão de nascimento, 2ª via, RG, CPF).','Para certidão de nascimento ou de óbito, o próprio Conselho pode requisitar ao cartório (art. 136, VIII).','Para RG, CPF ou outros, requisite o atendimento ao órgão responsável e, se a família não tiver condições, ao CRAS.','Lembre que a regularização do registro civil acompanha as medidas de proteção (art. 102).','Entregue uma via à família e acompanhe o prazo.'],
+  nao:['Não cobre taxas nem peça que a família pague: a 1ª via da certidão de nascimento é gratuita por lei.'],
+  med:['Art. 136, VIII: requisição de certidões','Art. 102: regularização do registro civil','Art. 136, III, "a": requisição de serviço']},
+ vaga:{agora:['Ouça a família e confirme o que a escola está negando: vaga, matrícula, transferência ou documento escolar.','Faça a requisição à Secretaria de Educação (ou à escola), dizendo o serviço e o prazo (art. 136, III, "a").','Lembre que a criança tem direito a escola pública e gratuita perto de casa (art. 53).','Entregue uma via à família e oriente a voltar se não for atendida.','Se a negativa continuar, comunique o Ministério Público.'],
+  nao:['Não deixe a criança fora da escola esperando a resposta: peça solução provisória enquanto corre o prazo.'],
+  med:['Art. 53: direito à educação perto de casa','Art. 136, III, "a": requisição de serviço']},
+ social:{agora:['Ouça a família e entenda a necessidade (orientação, benefício, cesta básica, cadastro em programa).','Faça a requisição de atendimento ao CRAS (ou ao CREAS, se houver violação de direito), dizendo o serviço e o prazo.','Oriente a família sobre os documentos que costumam ser pedidos.','Acompanhe o retorno do órgão.'],
+  nao:['Não prometa benefício à família: o Conselho requisita o atendimento; quem concede é o órgão responsável.'],
+  med:['Art. 101, IV: inclusão em programas de apoio à família','Art. 136, III, "a": requisição de serviço']},
  judicial:{agora:['Explique à família que guarda, pensão, adoção e acolhimento são decididos pela Justiça.','Encaminhe a família à Defensoria Pública para orientação jurídica.','Encaminhe o caso à Justiça ou ao Ministério Público (art. 136, V).'],
   nao:['O Conselho não decide guarda nem retira a criança da família por conta própria. Em emergência, comunique imediatamente o Ministério Público.'],
   med:['Art. 136, V','Art. 136, parágrafo único']},
@@ -431,25 +447,29 @@ function telaCasos(){const b=norm(S.busca);let cs=meusCasos().filter(x=>S.filtro
 function telaNovo(){const n=S.novo||(S.novo={origem:'presencial'});const anon=n.origem==='anonima';
  return `<div class="row" style="justify-content:space-between"><h1>Novo atendimento</h1><span class="tag">${fData(agora())}</span></div>
  <form data-form="novo" class="stack">
- <div class="card stack"><h2>1. Como o caso chegou</h2>
+ <div class="card stack"><h2>1. Tipo de atendimento</h2>
+  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><label class="chk"><input type="radio" name="tipoAt" value="denuncia" checked data-act="tipoAt"><span><b>Denúncia</b><br><span class="small mut">Violação de direito de criança ou adolescente</span></span></label><label class="chk"><input type="radio" name="tipoAt" value="pedido" data-act="tipoAt"><span><b>Pedido de ajuda da família</b><br><span class="small mut">Documento, escola, saúde, assistente social…</span></span></label></div>
+  <label class="f" id="boxPedido" hidden>Qual ajuda a família está pedindo? <span class="h">Vai direto para a requisição. Ex.: 2ª via da certidão de nascimento; consulta com psicólogo; matrícula na escola X.</span><input type="text" name="servico"></label>
+ </div>
+ <div class="card stack" id="boxOrigem"><h2>Como o caso chegou</h2>
   <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${[['presencial','Presencial no Conselho'],['telefone','Telefone / celular'],['anonima','Denúncia anônima'],['outro','Encaminhado por órgão']].map(([k,t])=>`<label class="chk"><input type="radio" name="origem" value="${k}" ${n.origem===k?'checked':''} data-act="origem">${t}</label>`).join('')}</div>
   <div id="dnAnon" ${anon?'':'hidden'}><div class="note">${ic('lock',16)} <b>Denúncia anônima.</b> Não existe campo para o nome do denunciante, e nada que o identifique será guardado. Se gravar o áudio dele, a gravação vai para o <b>cofre</b> (acesso só por requisição judicial ou do Ministério Público).</div></div>
   <div id="dnIdent" class="grid2" ${anon?'hidden':''}><label class="f">Nome do denunciante <span class="h">Nunca aparece em ofícios nem relatórios</span><input type="text" name="dn_nome"></label><label class="f">Contato do denunciante<input type="text" name="dn_contato"></label></div>
  </div>
- <div class="card stack"><h2>2. Criança ou adolescente</h2>
+ <div class="card stack"><h2>Criança ou adolescente</h2>
   <div class="grid2"><label class="f">Nome<input type="text" name="v_nome" required></label><label class="f">Data de nascimento<input type="date" name="v_nasc"></label>
   <label class="f">Idade (se não souber a data)<input type="number" name="v_idade" min="0" max="17"></label><label class="f">Escola<input type="text" name="v_escola"></label></div>
   <label class="f">Endereço<input type="text" name="v_end"></label>
   <div class="grid2"><label class="f">Responsável<input type="text" name="r_nome"></label><label class="f">Parentesco<input type="text" name="r_par" placeholder="Mãe, pai, avó…"></label><label class="f">Contato do responsável<input type="text" name="r_contato"></label></div>
  </div>
- <div class="card stack"><h2>3. Pessoa denunciada</h2><p class="small mut" style="margin:0">Os documentos ficam em aberto e são completados quando o conselheiro atender o denunciado.</p>
+ <div class="card stack" id="boxDenunciado"><h2>Pessoa denunciada</h2><p class="small mut" style="margin:0">Os documentos ficam em aberto e são completados quando o conselheiro atender o denunciado.</p>
   <div class="grid2"><label class="f">Nome<input type="text" name="d_nome"></label><label class="f">Apelido<input type="text" name="d_apelido"></label><label class="f">Contato<input type="text" name="d_contato"></label><label class="f">Idade<input type="number" name="d_idade" min="0"></label></div>
   <label class="f">Endereço<input type="text" name="d_end"></label>
   <details><summary style="cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center">Documentos (podem ficar para depois)</summary><div class="grid2" style="margin-top:8px"><label class="f">RG<input type="text" name="d_rg"></label><label class="f">Órgão expedidor<input type="text" name="d_oe"></label><label class="f">Data de nascimento<input type="date" name="d_nasc"></label><label class="f">CPF<input type="text" name="d_cpf"></label></div></details>
  </div>
- <div class="card stack"><h2>4. Situação relatada</h2>
-  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">${Object.entries(TIPOS).map(([k,t])=>`<label class="chk"><input type="checkbox" name="tipos" value="${k}">${esc(t.n)}</label>`).join('')}</div>
-  <label class="f">Relato <span class="h">Escreva o que foi narrado. Você também pode anexar o áudio do atendimento na pasta do caso.</span><textarea name="relato" id="relatoNovo" rows="8"></textarea></label>
+ <div class="card stack"><h2>Situação</h2>
+  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">${Object.entries(TIPOS).map(([k,t])=>`<label class="chk" data-grupo="${t.grupo||'denuncia'}"><input type="checkbox" name="tipos" value="${k}">${esc(t.n)}</label>`).join('')}</div>
+  <label class="f">Relato <span class="h">Escreva o que a família, o responsável ou o denunciante contou. Você também pode anexar o áudio do atendimento na pasta do caso.</span><textarea name="relato" id="relatoNovo" rows="8"></textarea></label>
   ${DITA?`<button type="button" class="btn sm" data-act="ditar" data-alvo="relatoNovo">${ic('mic',18)} <span id="ditarTxt">Ditar o relato</span></button>`:''}
  </div>
  <button class="btn pri" style="min-height:56px">Salvar e abrir a pasta do caso</button>
@@ -460,7 +480,7 @@ function telaCaso(){const x=casoAtual();if(!x){S.view='casos';return telaCasos()
  const tabs=[['guia','Como agir'],['resumo','Cadastros'],['relato','Relato e áudios'],['scan','Documentos escaneados'],['enc','Encaminhar'],['docs','Ofícios e relatório'],['sipia','Passo a passo SIPIA'],['hist','Histórico']];
  const body={guia:tabGuia,resumo:tabResumo,relato:tabRelato,scan:tabScan,enc:tabEnc,docs:tabDocs,sipia:tabSipia,hist:tabHist}[S.tab]||tabResumo;
  return `<button class="btn ghost sm" style="align-self:flex-start;padding:0" data-act="ir" data-v="casos">${ic('back',18)} Meus casos</button>
- <div class="row" style="justify-content:space-between"><div><h1>Caso ${esc(x.numero)}</h1><p class="mut small" style="margin:4px 0 0">Aberto em ${fData(x.criado)} · ${x.origem==='anonima'?'Denúncia anônima':{presencial:'Presencial',telefone:'Telefone',outro:'Encaminhado por órgão'}[x.origem]}</p></div>
+ <div class="row" style="justify-content:space-between"><div><h1>Caso ${esc(x.numero)}</h1><p class="mut small" style="margin:4px 0 0">Aberto em ${fData(x.criado)} · ${x.tipoAt==='pedido'?'Pedido de ajuda da família':x.origem==='anonima'?'Denúncia anônima':{presencial:'Presencial',telefone:'Telefone',outro:'Encaminhado por órgão'}[x.origem]}</p></div>
  <span class="tag ${x.status==='aberto'?'':'green'}">${x.status==='aberto'?'Em aberto':'Encerrado em '+fData(x.encerradoEm)}</span></div>
  <div class="tabs" role="tablist">${tabs.map(([k,t])=>`<button class="${S.tab===k?'on':''}" data-act="tab" data-v="${k}" role="tab" aria-selected="${S.tab===k}">${t}</button>`).join('')}</div>
  ${body(x)}`}
@@ -468,7 +488,7 @@ function telaCaso(){const x=casoAtual();if(!x){S.view='casos';return telaCasos()
 function tabGuia(x){const orgs=orgaosDoConselho();
  if(!x.tipos.length)return `<div class="note warn">Marque a situação do caso na aba <b>Cadastros</b> para ver como agir.</div>${blocoIAGuia()}`;
  const tiposOrg=[...new Set(x.tipos.flatMap(t=>TIPOS[t]?.org||[]))];
- return `<div class="note">${ic('shield',16)} Orientação de apoio baseada no ECA. O Conselho Tutelar não resolve o caso: ele <b>orienta, aplica medidas de proteção, requisita serviços e encaminha</b>. Em caso de dúvida, consulte o colegiado e o regimento do seu Conselho.</div>
+ return `<div class="note">${ic('shield',16)} Orientação de apoio baseada no ECA. O Conselho Tutelar não resolve o caso: ele <b>orienta, aplica medidas de proteção, requisita serviços e encaminha</b>. O Conselheiro <b>ouve a família, o responsável e o denunciante</b>; a escuta da criança ou do adolescente vítima de violência é feita por profissional da rede. Em caso de dúvida, consulte o colegiado e o regimento do seu Conselho.</div>
  ${x.tipos.map(t=>{const g=GUIA[t]||GUIA.outro;return `<div class="card stack"><h2>${esc(TIPOS[t].n)}</h2>
   <div><h3 style="margin-bottom:6px">O que fazer agora</h3><ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px">${g.agora.map(a=>`<li>${esc(a)}</li>`).join('')}</ol></div>
   ${g.nao.length?`<div class="note danger"><b>O que não fazer</b><ul style="margin:6px 0 0;padding-left:20px">${g.nao.map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>`:''}
@@ -535,7 +555,7 @@ function tabEnc(x){const tiposOrg=[...new Set(x.tipos.flatMap(t=>TIPOS[t]?.org||
  return `<form data-form="encaminhar" class="card stack"><h2>Órgãos a acionar</h2>
   ${x.tipos.length?`<p class="small mut" style="margin:0">Sugestão pela situação marcada: ${x.tipos.map(t=>esc(TIPOS[t].n)).join('; ')}. Você decide quais acionar.</p>${sug}`:'<div class="note warn">Marque a situação na aba Cadastros para o app sugerir os órgãos.</div>'}
   ${outros.length?`<details><summary style="cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center">Outros órgãos da rede</summary><div class="stack" style="margin-top:8px">${outros.map(o=>`<label class="chk"><input type="checkbox" name="org" value="${o.id}"><span><b>${esc(o.nome)}</b><br><span class="small mut">${esc(o.tipo)}</span></span></label>`).join('')}</div></details>`:''}
-  <label class="f">Serviço a requisitar para a família <span class="h">Opcional. Ex.: vaga em creche, consulta com pediatra, inclusão no programa X. Vale para os órgãos de atendimento (não para MP e Justiça).</span><input type="text" name="servico"></label>
+  <label class="f">Serviço a requisitar para a família <span class="h">Opcional. Ex.: vaga em creche, consulta com pediatra, inclusão no programa X. Vale para os órgãos de atendimento (não para MP e Justiça).</span><input type="text" name="servico" value="${esc(x.servico||'')}"></label>
   <label class="f" style="max-width:240px">Prazo para resposta (dias)<input type="number" name="prazo" min="1" value="${c.prazoDias}"></label>
   <button class="btn pri">Gerar ofícios e registrar encaminhamento</button>
  </form>
@@ -552,7 +572,7 @@ function tabDocs(x){return `<div class="card stack"><div class="row" style="just
 
 function tabSipia(x){const v=x.vitimas[0]||{},r=x.responsavel||{},d=x.denunciado||{},s=x.sipia;
  const passos=[
-  ['Registrar o atendimento',[['Data do atendimento',fData(x.criado)],['Forma de recebimento',x.origem==='anonima'?'Denúncia anônima':{presencial:'Presencial',telefone:'Telefone',outro:'Encaminhamento de órgão'}[x.origem]],['Nº do caso no Rede Protege',x.numero]]],
+  ['Registrar o atendimento',[['Data do atendimento',fData(x.criado)],['Forma de recebimento',x.tipoAt==='pedido'?'Pedido de ajuda da família':x.origem==='anonima'?'Denúncia anônima':{presencial:'Presencial',telefone:'Telefone',outro:'Encaminhamento de órgão'}[x.origem]],['Nº do caso no Rede Protege',x.numero]]],
   ['Cadastrar a criança ou o adolescente',[['Nome',v.nome],['Data de nascimento',fData(v.nascimento)],['Idade',idadeDe(v.nascimento,v.idade)??''],['Endereço',v.endereco],['Escola',v.escola]]],
   ['Cadastrar família / responsável',[['Nome do responsável',r.nome],['Parentesco',r.parentesco],['Contato',r.contato]]],
   ['Informar o direito violado',[['Situação',x.tipos.map(t=>TIPOS[t].n).join('; ')],['Síntese',x.sintese||'(preencha a síntese na aba Relato)']]],
@@ -599,7 +619,7 @@ function htmlOficio(x,o,num,prazo,c,u,servico){const v=x.vitimas[0]||{};const re
 function htmlRelatorio(x,c,u){const v=x.vitimas[0]||{},r=x.responsavel||{},d=x.denunciado||{};const idade=idadeDe(v.nascimento,v.idade);
  const fund=[...new Set(['131',...x.tipos.flatMap(t=>TIPOS[t].art)])].filter(k=>ECA[k]);
  return {art:fund,html:`<p style="text-align:center"><b>RELATÓRIO DE ATENDIMENTO – CASO Nº ${esc(x.numero)}</b></p>
- <p><b>Data de abertura:</b> ${fData(x.criado)}<br><b>Forma de recebimento:</b> ${x.origem==='anonima'?'Denúncia anônima':{presencial:'Atendimento presencial',telefone:'Contato telefônico',outro:'Encaminhamento de órgão'}[x.origem]}<br><b>Conselheiro(a) responsável:</b> ${esc(u.nome)}</p>
+ <p><b>Data de abertura:</b> ${fData(x.criado)}<br><b>Forma de recebimento:</b> ${x.tipoAt==='pedido'?'Pedido de ajuda da família':x.origem==='anonima'?'Denúncia anônima':{presencial:'Atendimento presencial',telefone:'Contato telefônico',outro:'Encaminhamento de órgão'}[x.origem]}<br><b>Conselheiro(a) responsável:</b> ${esc(u.nome)}</p>
  <p><b>1. Identificação</b><br>Criança/adolescente: ${esc(v.nome||'—')}${idade!=null?', '+idade+' anos':''}${v.escola?'; escola: '+esc(v.escola):''}<br>Responsável: ${esc(r.nome||'—')}${r.parentesco?' ('+esc(r.parentesco)+')':''}<br>Pessoa denunciada: ${esc(d.nome||'—')}${d.apelido?' ("'+esc(d.apelido)+'")':''}</p>
  <p><b>2. Situação</b><br>${x.tipos.map(t=>esc(TIPOS[t].n)).join('; ')||'—'}</p>
  <p style="text-align:justify"><b>3. Síntese dos fatos</b><br>${esc(x.sintese||x.relato||'—')}</p>
@@ -701,6 +721,7 @@ const ACT={
  locWhats:()=>{const m=msgApoio();const e=S.emgAtual;const n=digitos(e.local);const alvo=n.length>=10?'55'+n.replace(/^55/,''):'';$('#locRes').innerHTML=`<a class="btn pri" href="https://wa.me/${alvo}?text=${encodeURIComponent(m)}" target="_blank" rel="noopener">Toque aqui para enviar</a>`},
  locCopiar:async()=>{try{await navigator.clipboard.writeText(msgApoio());toast('Mensagem copiada.')}catch(e){$('#locRes').textContent=msgApoio()}},
  filtro:t=>{S.filtro=t.dataset.v;render()},
+ tipoAt:t=>{const ped=t.value==='pedido';$('#boxPedido').hidden=!ped;$('#boxDenunciado').hidden=ped;$('#boxOrigem').hidden=ped;document.querySelectorAll('[data-grupo]').forEach(l=>{l.style.order=(l.dataset.grupo==='pedido')===ped?0:1})},
  origem:t=>{const an=t.value==='anonima';$('#dnAnon').hidden=!an;$('#dnIdent').hidden=an;if(an)$('#dnIdent').querySelectorAll('input').forEach(i=>i.value='')},
  abrirCaso:t=>{S.casoId=t.dataset.id;S.tab=t.dataset.tab||'resumo';S.cofreAberto=null;const x=casoAtual();if(x){logC(x,'Abriu a pasta do caso');salvar()}go('caso')},
  tab:t=>{S.tab=t.dataset.v;render()},
@@ -751,7 +772,7 @@ function go(v){S.view=v;render();window.scrollTo(0,0)}
 function msgApoio(){const c=Cx();const l=$('#locTxt')?.value||'';return `${c.nome} de ${c.cidade}-${c.uf} solicita APOIO / REFORÇO DE SEGURANÇA.${l?' Local: '+l+'.':''}${S.locLink?' Mapa: '+S.locLink:''} Contato do Conselho: ${c.telefone}.`}
 function bloqueado(){if(DB.bloqAte&&Date.now()<DB.bloqAte){toast('Muitas tentativas erradas. Tente de novo em '+Math.ceil((DB.bloqAte-Date.now())/60000)+' minuto(s).',5000);return true}return false}
 function falhou(msg){DB.falhas=(DB.falhas||0)+1;if(DB.falhas>=5){DB.bloqAte=Date.now()+5*60000;DB.falhas=0;logG('Acesso bloqueado por 5 minutos após 5 senhas erradas','Sistema');toast('5 senhas erradas: acesso bloqueado por 5 minutos neste aparelho.',6000)}else toast(msg+' Tentativa '+DB.falhas+' de 5.');salvar()}
-function addExemplos(c){[['Hospital / UPA','Hospital Municipal'],['CAPS','CAPS']].forEach(([t,n])=>{if(!DB.orgaos.some(o=>o.conselhoId===c.id&&o.tipo===t))DB.orgaos.push({id:uid(),conselhoId:c.id,tipo:t,nome:n+(c.cidade?' de '+c.cidade:''),endereco:'',telefone:'',email:'',social:'',responsaveis:[],exemplo:true})})}
+function addExemplos(c){[['Hospital / UPA','Hospital Municipal'],['CAPS','CAPS'],['Cartório','Cartório de Registro Civil']].forEach(([t,n])=>{if(!DB.orgaos.some(o=>o.conselhoId===c.id&&o.tipo===t))DB.orgaos.push({id:uid(),conselhoId:c.id,tipo:t,nome:n+(c.cidade?' de '+c.cidade:''),endereco:'',telefone:'',email:'',social:'',responsaveis:[],exemplo:true})})}
 function gerarCodigo(cidade){return norm(cidade).replace(/[^a-z]/g,'').slice(0,8).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase()}
 function guardarDoc(log){const x=casoAtual();const d=x?.documentos.find(z=>z.id===S.docId);const el=$('#docCorpo');if(d&&el&&!S.preview){d.html=el.innerHTML;d.atualizado=agora();if(log)logC(x,'Editou '+d.titulo);salvar()}}
 function docCompleto(d,c){return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(d.titulo)}</title><style>body{font:15px/1.6 "Times New Roman",serif;max-width:794px;margin:24px auto;padding:0 40px;color:#111}.tb{text-align:center;border-bottom:2px solid #17305E;padding-bottom:10px;margin-bottom:22px}.tb img{max-width:100%;max-height:90px}.tb div{font:12px Arial,sans-serif;color:#333;margin-top:6px}p{margin:0 0 10px}</style></head><body>${cabecalho(c)}${d.html}<p style="margin-top:30px;font:10px Arial,sans-serif;color:#666;text-align:right">Gerado por Rede Protege · RCMsistemas</p></body></html>`}
@@ -831,11 +852,11 @@ const FORM={
   S.sess={tipo:'cons',userId:u.id,conselhoId:c.id};DB.ultimoConselho=c.id;logG('Ativou o acesso com código',u.nome);salvar();toast('Acesso criado. Bem-vindo(a)!');go('inicio')},
  adminLogin:async f=>{if(bloqueado())return;if(!DB.admin||await sha(DB.admin.salt+f.s.value)!==DB.admin.hash)return falhou('Senha incorreta.');DB.falhas=0;S.sess={tipo:'admin'};logG('Entrou no painel do administrador',DB.admin.nome);salvar();go('admin')},
  novo:async f=>{const o=lerNovo();const c=Cx(),u=userAt();c.casoSeq++;const ano=new Date().getFullYear();
-  const x={id:uid(),numero:`${String(c.casoSeq).padStart(4,'0')}/${ano}`,conselhoId:c.id,donoId:u.id,criado:agora(),status:'aberto',encerradoEm:null,origem:o.origem||'presencial',
+  const x={id:uid(),numero:`${String(c.casoSeq).padStart(4,'0')}/${ano}`,conselhoId:c.id,donoId:u.id,criado:agora(),status:'aberto',encerradoEm:null,tipoAt:o.tipoAt||'denuncia',servico:o.servico||'',origem:o.tipoAt==='pedido'?'presencial':(o.origem||'presencial'),
    denunciante:o.origem==='anonima'?null:{nome:o.dn_nome||'',contato:o.dn_contato||''},
    vitimas:[{nome:o.v_nome,nascimento:o.v_nasc,idade:o.v_idade,escola:o.v_escola,endereco:o.v_end}],responsavel:{nome:o.r_nome,parentesco:o.r_par,contato:o.r_contato},
    denunciado:{nome:o.d_nome,apelido:o.d_apelido,contato:o.d_contato,idade:o.d_idade,endereco:o.d_end,rg:o.d_rg,orgaoExp:o.d_oe,nascimento:o.d_nasc,cpf:o.d_cpf},
-   tipos:o.tipos||[],relato:o.relato||'',sintese:'',atendimentos:[{data:agora(),descricao:'Atendimento inicial: '+({presencial:'presencial no Conselho',telefone:'por telefone',anonima:'denúncia anônima',outro:'encaminhamento de órgão'}[o.origem]||''),por:u.nome}],
+   tipos:o.tipos||[],relato:o.relato||'',sintese:'',atendimentos:[{data:agora(),descricao:o.tipoAt==='pedido'?'Atendimento inicial: pedido de ajuda da família'+(o.servico?' ('+o.servico+')':''):'Atendimento inicial: '+({presencial:'presencial no Conselho',telefone:'por telefone',anonima:'denúncia anônima',outro:'encaminhamento de órgão'}[o.origem]||''),por:u.nome}],
    audios:[],scans:[],encaminhamentos:[],documentos:[],sipia:{lancado:false,numero:'',data:'',passos:{}},log:[]};
   DB.casos.push(x);logC(x,'Criou o caso');S.novo=null;salvar();S.casoId=x.id;S.tab=x.tipos.length?'guia':'resumo';toast('Caso '+x.numero+' criado.');go('caso')},
  resumo:f=>{const x=casoAtual();const g=n=>f[n]?.value||'';Object.assign(x.vitimas[0],{nome:g('v_nome'),nascimento:g('v_nasc'),idade:g('v_idade'),escola:g('v_escola'),endereco:g('v_end')});
@@ -889,7 +910,7 @@ setInterval(()=>{if(S.sess&&Date.now()-S.ultimo>10*60*1000){guardarDoc();logG('B
 (async()=>{idb=await abrirIDB();if(!idb)semDisco=true;
  let d=await idbGet('kv','db');if(!d||!d.v)d=seed();DB=d;
  if(!DB.licencas){DB.licencas=DB.conselhos.filter(c=>c.codigo).map(c=>({id:uid(),codigo:c.codigo,conselhoId:c.id,comprador:'Demonstração (uso livre)',validade:somaDias(hoje(),365),status:'ativa',demo:true,userId:null}));DB.users.forEach(u=>{const l=DB.licencas.find(z=>z.conselhoId===u.conselhoId);if(l&&!u.licencaId)u.licencaId=l.id})}
- if(!DB.v2){DB.conselhos.forEach(addExemplos);DB.v2=true}
+ if(!DB.v3){DB.conselhos.forEach(addExemplos);DB.v2=DB.v3=true}
  DB.conselhos.forEach(c=>{if(c.logo==null&&c.codigo==='CURUCA-2026')c.logo=LOGO_DEF;if(c.emblema==null&&c.codigo==='CURUCA-2026')c.emblema=EMB_DEF});
  S.view=DB.admin?'capa':'setup';salvar();render();ligarRecursos()})();
 }
