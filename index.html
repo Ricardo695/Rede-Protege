@@ -142,19 +142,20 @@ const EMB_DEF='data:image/webp;base64,UklGRkAzAABXRUJQVlA4WAoAAAAQAAAAAwEApwAAQU
 const APP_EMB='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 112"><path d="M10 58 Q66 -6 122 58" fill="none" stroke="#17305E" stroke-width="11" stroke-linecap="round"/><circle cx="40" cy="70" r="11" fill="#E5484D"/><circle cx="66" cy="58" r="14" fill="#46A758"/><circle cx="92" cy="70" r="11" fill="#F5C518"/><path d="M24 100 Q66 112 108 100" fill="none" stroke="#17305E" stroke-width="8" stroke-linecap="round"/></svg>');
 const emb=c=>c.emblema||APP_EMB;
 const logoHTML=(c,st)=>c.logo?`<img src="${c.logo}" alt="Timbrado do ${esc(c.nome)}" style="${st||''}">`:`<b style="font:700 20px Archivo,sans-serif;color:#17305E">${esc(c.nome)} – ${esc(c.cidade)}</b>`;
-const ORG_TIPOS=['CRAS','CREAS','Escola','Saúde','Delegacia','Polícia Militar','Guarda Municipal','Ministério Público','Judiciário','Defensoria Pública','Outro'];
+const ORG_TIPOS=['CRAS','CREAS','Escola','Saúde','Hospital / UPA','CAPS','Delegacia','Polícia Militar','Guarda Municipal','Ministério Público','Judiciário','Defensoria Pública','Outro'];
 const TIPOS={
- fisica:{n:'Violência física / maus-tratos',org:['Delegacia','CREAS','Saúde','Ministério Público'],art:['5','13','18','98','136-III-a','136-IV']},
- sexual:{n:'Violência sexual (abuso ou exploração)',org:['Delegacia','CREAS','Saúde','Ministério Público'],art:['5','13','98','136-III-a','136-IV'],alerta:'Evite pedir detalhes à criança ou ao adolescente. A escuta especializada e o depoimento especial seguem a Lei nº 13.431/2017.'},
- psicologica:{n:'Violência psicológica',org:['CREAS','Saúde'],art:['5','18','98','136-III-a']},
- negligencia:{n:'Negligência / abandono',org:['CRAS','CREAS','Saúde','Escola'],art:['4','98','101','136-II','136-III-a']},
+ fisica:{n:'Violência física / maus-tratos',org:['Hospital / UPA','Delegacia','CREAS','Ministério Público'],art:['5','13','18','98','136-III-a','136-IV']},
+ sexual:{n:'Violência sexual (abuso ou exploração)',org:['Delegacia','Hospital / UPA','CREAS','Ministério Público'],art:['5','13','98','136-III-a','136-IV'],alerta:'Evite pedir detalhes à criança ou ao adolescente. A escuta especializada e o depoimento especial seguem a Lei nº 13.431/2017.'},
+ psicologica:{n:'Violência psicológica',org:['CREAS','CAPS','Saúde'],art:['5','18','98','136-III-a']},
+ negligencia:{n:'Negligência / abandono',org:['CRAS','CREAS','Saúde','Escola'],art:['4','23','98','101','136-II','136-III-a']},
  escolar:{n:'Evasão ou infrequência escolar',org:['Escola','CRAS'],art:['56','101','136-III-a']},
  trabalho:{n:'Trabalho infantil',org:['CREAS','Ministério Público'],art:['60','98','136-III-a','136-IV']},
- drogas:{n:'Uso de álcool ou outras drogas',org:['Saúde','CREAS'],art:['98','101','136-III-a']},
- rua:{n:'Situação de rua',org:['CREAS','CRAS','Ministério Público'],art:['98','101','136-III-a','136-IV']},
+ drogas:{n:'Uso de álcool ou outras drogas',org:['CAPS','Hospital / UPA','CREAS'],art:['98','101','136-III-a']},
+ rua:{n:'Situação de rua',org:['CREAS','CRAS','Ministério Público'],art:['98','101','136-III-a','136-pu']},
  conflito:{n:'Conflito familiar / orientação aos pais',org:['CRAS'],art:['98','129','136-II']},
- saude:{n:'Falta de atendimento de saúde',org:['Saúde'],art:['4','98','136-III-a']},
- judicial:{n:'Competência judicial (guarda, acolhimento)',org:['Judiciário','Ministério Público'],art:['98','136-V']},
+ saude:{n:'Falta de atendimento de saúde',org:['Saúde','Hospital / UPA'],art:['4','98','136-III-a']},
+ judicial:{n:'Competência judicial (guarda, acolhimento)',org:['Defensoria Pública','Judiciário','Ministério Público'],art:['98','136-V','136-pu']},
+ infracional:{n:'Ato infracional praticado por criança (até 11 anos)',org:['CRAS','CREAS','Escola'],art:['98','101','105','136-I']},
  outro:{n:'Outra situação',org:[],art:['98']}
 };
 /* Base do ECA (Lei nº 8.069/90). "texto" = transcrição; "resumo" = síntese. Conferir sempre no texto oficial. */
@@ -173,7 +174,52 @@ const ECA={
  '136-II':{r:'Art. 136, II',t:'São atribuições do Conselho Tutelar: II - atender e aconselhar os pais ou responsável, aplicando as medidas previstas no art. 129, I a VII.',k:'texto'},
  '136-III-a':{r:'Art. 136, III, "a"',t:'São atribuições do Conselho Tutelar: III - promover a execução de suas decisões, podendo para tanto: a) requisitar serviços públicos nas áreas de saúde, educação, serviço social, previdência, trabalho e segurança.',k:'texto'},
  '136-IV':{r:'Art. 136, IV',t:'São atribuições do Conselho Tutelar: IV - encaminhar ao Ministério Público notícia de fato que constitua infração administrativa ou penal contra os direitos da criança ou adolescente.',k:'texto'},
+ '23':{r:'Art. 23, caput',t:'A falta ou a carência de recursos materiais não constitui motivo suficiente para a perda ou a suspensão do poder familiar.',k:'texto'},
+ '105':{r:'Art. 105',t:'Ao ato infracional praticado por criança corresponderão as medidas previstas no art. 101.',k:'texto'},
+ '130':{r:'Art. 130, caput',t:'Verificada a hipótese de maus-tratos, opressão ou abuso sexual impostos pelos pais ou responsável, a autoridade judiciária poderá determinar, como medida cautelar, o afastamento do agressor da moradia comum.',k:'texto'},
+ '136-pu':{r:'Art. 136, parágrafo único',t:'Se, no exercício de suas atribuições, o Conselho Tutelar entender necessário o afastamento do convívio familiar, comunicará incontinenti o fato ao Ministério Público, prestando-lhe informações sobre os motivos de tal entendimento e as providências tomadas para a orientação, o apoio e a promoção social da família.',k:'texto'},
  '136-V':{r:'Art. 136, V',t:'São atribuições do Conselho Tutelar: V - encaminhar à autoridade judiciária os casos de sua competência.',k:'texto'}
+};
+
+/* Guia de atuação: orientação de apoio baseada no ECA. Revisar com o colegiado e o regimento interno. */
+const GUIA={
+ fisica:{agora:['Se há lesão ou dor, garanta primeiro o atendimento de saúde (hospital ou UPA).','Se a criança corre risco agora, acione a Polícia Militar (190) para proteção imediata.','Encaminhe à Delegacia para registro da ocorrência. O exame de corpo de delito é pedido pela autoridade policial.','Comunique o Ministério Público (notícia de fato).','Requisite acompanhamento da família ao CREAS.'],
+  nao:['Não deixe a criança sozinha com a pessoa suspeita.','Não faça acareação entre a criança e quem a agrediu.','Não prometa segredo absoluto à criança: explique que vai buscar ajuda para ela.'],
+  med:['Art. 101, II e V: acompanhamento e tratamento médico ou psicológico','Art. 129: medidas aos pais ou responsável','Se quem agrediu é pai, mãe ou responsável: o afastamento da moradia é decisão judicial (art. 130), pedida via Ministério Público']},
+ sexual:{agora:['Proteja a criança: afaste-a da pessoa suspeita. Se houver risco imediato, acione a Polícia Militar (190).','Se o fato foi recente (até 72 horas), leve com urgência ao hospital ou UPA: a prevenção de infecções e a contracepção de emergência dependem do tempo.','Se foi recente, oriente a família a não dar banho nem lavar as roupas antes do atendimento, para preservar provas.','Encaminhe à Delegacia, de preferência a especializada, para registro.','Comunique imediatamente o Ministério Público.','Requisite acompanhamento ao CREAS.'],
+  nao:['Não peça para a criança contar detalhes nem repetir o relato. A escuta especializada e o depoimento especial são feitos pela rede (Lei nº 13.431/2017).','Registre só o que for dito espontaneamente, com as palavras da própria criança.','Não confronte a pessoa suspeita nem avise a ela sobre a denúncia.','Não exponha a criança na escola ou na comunidade.'],
+  med:['Art. 101, II, IV e V','Afastamento de quem agrediu da moradia: decisão judicial (art. 130), pedida via Ministério Público','Se entender necessário afastar a criança da família: comunique de imediato o Ministério Público (art. 136, parágrafo único)']},
+ psicologica:{agora:['Ouça com calma e registre os fatos relatados.','Requisite acompanhamento da família ao CREAS.','Encaminhe ao CAPS (CAPSi) ou à saúde para atendimento psicológico.','Oriente os pais ou responsáveis (art. 129).'],
+  nao:['Não culpe a criança nem diminua o sofrimento dela.','Não oriente os pais na frente da criança se isso a expuser.'],
+  med:['Art. 101, II e V','Art. 129, III, IV e VII']},
+ negligencia:{agora:['Verifique se a criança está segura agora: alimentação, cuidados e um adulto responsável.','Converse com os pais ou responsáveis e oriente sobre os deveres deles (art. 129).','Requisite a inclusão da família em programas de apoio do CRAS.','Se preciso, requisite atendimento de saúde e confira a matrícula escolar.','Em negligência grave ou repetida, peça acompanhamento ao CREAS e comunique o Ministério Público.'],
+  nao:['Não trate pobreza como negligência: a falta de recursos materiais, sozinha, não é motivo para afastar a criança da família (art. 23).'],
+  med:['Art. 101, II e IV','Art. 129, I, IV e VII']},
+ escolar:{agora:['Confirme com a escola se ela já esgotou os próprios recursos, como contato com a família e busca ativa (art. 56).','Notifique e oriente os pais sobre a obrigação de matricular e acompanhar a frequência (art. 129, V).','Se faltar vaga, requisite a vaga à Secretaria de Educação (art. 136, III, "a").','Descubra a causa: trabalho infantil, violência, doença ou falta de transporte pedem outros encaminhamentos.','Se a situação continuar, comunique o Ministério Público.'],
+  nao:['Não ameace a família: o papel do Conselho é orientar e requisitar.'],
+  med:['Art. 101, III','Art. 129, V']},
+ trabalho:{agora:['Verifique a idade e a atividade: abaixo de 14 anos é proibido qualquer trabalho; de 14 a 16, só como aprendiz; até 18, é proibido trabalho noturno, perigoso ou insalubre.','Encaminhe a família ao CREAS (serviços de proteção e convivência).','Se houver necessidade, requisite inclusão em programas de renda pelo CRAS.','Comunique o Ministério Público e, se for empresa, a fiscalização do trabalho.','Garanta matrícula e frequência escolar.'],
+  nao:['Não culpe a criança ou o adolescente pelo trabalho.'],
+  med:['Art. 101, II, III e IV','Art. 129, I e V']},
+ drogas:{agora:['Se houver intoxicação ou risco à saúde, encaminhe com urgência ao hospital ou UPA.','Encaminhe ao CAPS (CAPSi ou CAPS AD) para avaliação e tratamento.','Oriente a família e requisite acompanhamento ao CREAS ou CRAS.','Se algum adulto fornece álcool ou droga, comunique o Ministério Público e a Delegacia: é crime.'],
+  nao:['Uso de drogas, por si só, não é caso de polícia para a criança ou o adolescente: é questão de saúde e de proteção.'],
+  med:['Art. 101, V e VI','Art. 129, II e III']},
+ rua:{agora:['Garanta proteção imediata: alimentação e um local seguro.','Acione o serviço de abordagem social do CREAS.','Localize a família e entenda por que a criança saiu de casa.','Se não houver família em condições, comunique de imediato o Ministério Público (art. 136, parágrafo único).'],
+  nao:['Não recolha a criança à força sem necessidade de proteção.'],
+  med:['Art. 101, II e IV','Acolhimento só em caráter excepcional e provisório, comunicado ao Ministério Público e à Justiça']},
+ conflito:{agora:['Ouça a criança e os responsáveis, separadamente se for melhor.','Oriente os pais ou responsáveis (art. 129).','Requisite acompanhamento da família no CRAS.','Se houver violência, siga também a orientação de violência física ou psicológica.'],
+  nao:['Não tome partido em disputa de guarda ou pensão: isso é da Justiça. Encaminhe à Defensoria Pública.'],
+  med:['Art. 129, I, IV e VII','Art. 101, II']},
+ saude:{agora:['Se for urgência, encaminhe direto ao hospital ou UPA.','Requisite o atendimento à Secretaria Municipal de Saúde, com prazo (art. 136, III, "a").','Se a requisição não for atendida, comunique o Ministério Público.'],
+  nao:['Em risco à vida, não espere o prazo da requisição: acione a urgência.'],
+  med:['Art. 101, V','Art. 136, III, "a": requisição de serviço']},
+ judicial:{agora:['Explique à família que guarda, pensão, adoção e acolhimento são decididos pela Justiça.','Encaminhe a família à Defensoria Pública para orientação jurídica.','Encaminhe o caso à Justiça ou ao Ministério Público (art. 136, V).'],
+  nao:['O Conselho não decide guarda nem retira a criança da família por conta própria. Em emergência, comunique imediatamente o Ministério Público.'],
+  med:['Art. 136, V','Art. 136, parágrafo único']},
+ infracional:{agora:['Criança é quem tem até 12 anos incompletos. Adolescente (12 a 18 anos) que comete ato infracional é atendido pela Delegacia e pela Justiça, não pelo Conselho.','Para a criança, aplique as medidas de proteção do art. 101 (art. 105).','Oriente os pais (art. 129) e requisite acompanhamento ao CRAS ou CREAS e à escola.'],
+  nao:['Criança não recebe medida socioeducativa nem pode ser apreendida: só medidas de proteção.'],
+  med:['Art. 105','Art. 101, I a VII','Art. 136, I']},
+ outro:{agora:['Registre os fatos com clareza.','Use "Perguntar à IA como agir" para uma orientação inicial e confirme com o colegiado.'],nao:[],med:['Art. 98 e art. 101']}
 };
 const ICO={
  tel:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
@@ -281,7 +327,7 @@ function telaSetup(){return `<div class="capa"><div class="capa-in" style="justi
   <label class="f">Senha (mínimo 4, com letras e números)<input type="password" name="s1" minlength="4" required autocomplete="new-password"></label>
   <label class="f">Repita a senha<input type="password" name="s2" minlength="4" required autocomplete="new-password"></label>
   <button class="btn pri">Criar administrador</button>
-  <p class="small mut" style="margin:0">Já deixamos o Conselho Tutelar de Curuçá cadastrado como exemplo, com o código de ativação <b>CURUCA-2026</b>.</p>
+  <p class="small mut" style="margin:0">Já deixamos o Conselho Tutelar de Curuçá cadastrado como exemplo, com o código de demonstração <b>CURUCA-2026</b>.</p>
  </form></div></div>`}
 
 function telaCapa(){const c=Cx();const tel=c.telefone||'';
@@ -320,9 +366,9 @@ function telaLogin(){const c=Cx();return `<div style="min-height:100vh;display:f
 
 function telaAtivar(){return `<div style="min-height:100vh;display:flex;justify-content:center"><div style="width:100%;max-width:480px;padding:36px 22px;display:flex;flex-direction:column;gap:18px">
  <button class="btn ghost sm" style="align-self:flex-start;padding:0" data-act="ir" data-v="login">${ic('back',18)} Voltar</button>
- <h1>Primeiro acesso</h1><p class="mut" style="margin:0">Digite o código de ativação do seu Conselho, liberado pela RCMsistemas, e crie o seu acesso.</p>
+ <h1>Primeiro acesso</h1><p class="mut" style="margin:0">Digite o código da sua licença, que você recebe da rcmsistemas ao comprar, e crie o seu acesso.</p>
  <form data-form="ativar" class="stack">
-  <label class="f">Código de ativação<input type="text" name="cod" required autocomplete="off" style="text-transform:uppercase" placeholder="Ex.: CURUCA-2026"></label>
+  <label class="f">Código da licença<input type="text" name="cod" required autocomplete="off" style="text-transform:uppercase" placeholder="Ex.: CURUCA-2026"></label>
   <label class="f">Nome completo<input type="text" name="nome" required></label>
   <label class="f">CPF<input type="text" name="cpf" required inputmode="numeric" placeholder="000.000.000-00"></label>
   <label class="f">E-mail<input type="email" name="email"></label>
@@ -411,14 +457,28 @@ function telaNovo(){const n=S.novo||(S.novo={origem:'presencial'});const anon=n.
 
 /* ---------- Caso (pasta) ---------- */
 function telaCaso(){const x=casoAtual();if(!x){S.view='casos';return telaCasos()}
- const tabs=[['resumo','Cadastros'],['relato','Relato e áudios'],['scan','Documentos escaneados'],['enc','Encaminhar'],['docs','Ofícios e relatório'],['sipia','Passo a passo SIPIA'],['hist','Histórico']];
- const body={resumo:tabResumo,relato:tabRelato,scan:tabScan,enc:tabEnc,docs:tabDocs,sipia:tabSipia,hist:tabHist}[S.tab]||tabResumo;
+ const tabs=[['guia','Como agir'],['resumo','Cadastros'],['relato','Relato e áudios'],['scan','Documentos escaneados'],['enc','Encaminhar'],['docs','Ofícios e relatório'],['sipia','Passo a passo SIPIA'],['hist','Histórico']];
+ const body={guia:tabGuia,resumo:tabResumo,relato:tabRelato,scan:tabScan,enc:tabEnc,docs:tabDocs,sipia:tabSipia,hist:tabHist}[S.tab]||tabResumo;
  return `<button class="btn ghost sm" style="align-self:flex-start;padding:0" data-act="ir" data-v="casos">${ic('back',18)} Meus casos</button>
  <div class="row" style="justify-content:space-between"><div><h1>Caso ${esc(x.numero)}</h1><p class="mut small" style="margin:4px 0 0">Aberto em ${fData(x.criado)} · ${x.origem==='anonima'?'Denúncia anônima':{presencial:'Presencial',telefone:'Telefone',outro:'Encaminhado por órgão'}[x.origem]}</p></div>
  <span class="tag ${x.status==='aberto'?'':'green'}">${x.status==='aberto'?'Em aberto':'Encerrado em '+fData(x.encerradoEm)}</span></div>
  <div class="tabs" role="tablist">${tabs.map(([k,t])=>`<button class="${S.tab===k?'on':''}" data-act="tab" data-v="${k}" role="tab" aria-selected="${S.tab===k}">${t}</button>`).join('')}</div>
  ${body(x)}`}
 
+function tabGuia(x){const orgs=orgaosDoConselho();
+ if(!x.tipos.length)return `<div class="note warn">Marque a situação do caso na aba <b>Cadastros</b> para ver como agir.</div>${blocoIAGuia()}`;
+ const tiposOrg=[...new Set(x.tipos.flatMap(t=>TIPOS[t]?.org||[]))];
+ return `<div class="note">${ic('shield',16)} Orientação de apoio baseada no ECA. O Conselho Tutelar não resolve o caso: ele <b>orienta, aplica medidas de proteção, requisita serviços e encaminha</b>. Em caso de dúvida, consulte o colegiado e o regimento do seu Conselho.</div>
+ ${x.tipos.map(t=>{const g=GUIA[t]||GUIA.outro;return `<div class="card stack"><h2>${esc(TIPOS[t].n)}</h2>
+  <div><h3 style="margin-bottom:6px">O que fazer agora</h3><ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px">${g.agora.map(a=>`<li>${esc(a)}</li>`).join('')}</ol></div>
+  ${g.nao.length?`<div class="note danger"><b>O que não fazer</b><ul style="margin:6px 0 0;padding-left:20px">${g.nao.map(a=>`<li>${esc(a)}</li>`).join('')}</ul></div>`:''}
+  <div><h3 style="margin-bottom:6px">Medidas e base legal</h3><ul style="margin:0;padding-left:20px">${g.med.map(a=>`<li class="small">${esc(a)}</li>`).join('')}</ul></div></div>`}).join('')}
+ <div class="card stack"><h2>Para onde encaminhar</h2><div class="row">${tiposOrg.map(t=>{const tem=orgs.some(o=>o.tipo===t);return `<span class="tag ${tem?'green':'amber'}">${esc(t)}${tem?'':' · cadastre na rede'}</span>`}).join('')}</div>
+  <p class="small mut" style="margin:0"><b>Requisição direta</b> (art. 136, III, "a"): quando a família precisa de um serviço (vaga, consulta, inclusão em programa), o Conselho requisita direto ao órgão. <b>Encaminhamento</b>: notícia de fato ao Ministério Público ou caso para a Justiça.</p>
+  <button class="btn pri" data-act="tab" data-v="enc" style="align-self:flex-start">Gerar ofícios e requisições</button></div>
+ ${blocoIAGuia()}`}
+function blocoIAGuia(){return `<div class="card stack"><h2>Perguntar à IA como agir</h2><p class="small mut" style="margin:0">A IA lê o relato sem nomes, endereços ou documentos e sugere os passos. Precisa de internet e funciona com o app aberto no Claude.</p>
+ ${IA?'<button class="btn" data-act="guiaIA" style="align-self:flex-start">'+ic('shield',18)+' Perguntar à IA</button>':'<p class="small" style="margin:0">Indisponível neste aparelho agora.</p>'}<div id="guiaIA"></div></div>`}
 function tabResumo(x){const v=x.vitimas[0]||{},r=x.responsavel||{},d=x.denunciado||{},pend=docsPendentes(x);
  const tipAl=x.tipos.map(t=>TIPOS[t]?.alerta).filter(Boolean);
  return `${tipAl.map(a=>`<div class="note warn">${esc(a)}</div>`).join('')}
@@ -475,6 +535,7 @@ function tabEnc(x){const tiposOrg=[...new Set(x.tipos.flatMap(t=>TIPOS[t]?.org||
  return `<form data-form="encaminhar" class="card stack"><h2>Órgãos a acionar</h2>
   ${x.tipos.length?`<p class="small mut" style="margin:0">Sugestão pela situação marcada: ${x.tipos.map(t=>esc(TIPOS[t].n)).join('; ')}. Você decide quais acionar.</p>${sug}`:'<div class="note warn">Marque a situação na aba Cadastros para o app sugerir os órgãos.</div>'}
   ${outros.length?`<details><summary style="cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center">Outros órgãos da rede</summary><div class="stack" style="margin-top:8px">${outros.map(o=>`<label class="chk"><input type="checkbox" name="org" value="${o.id}"><span><b>${esc(o.nome)}</b><br><span class="small mut">${esc(o.tipo)}</span></span></label>`).join('')}</div></details>`:''}
+  <label class="f">Serviço a requisitar para a família <span class="h">Opcional. Ex.: vaga em creche, consulta com pediatra, inclusão no programa X. Vale para os órgãos de atendimento (não para MP e Justiça).</span><input type="text" name="servico"></label>
   <label class="f" style="max-width:240px">Prazo para resposta (dias)<input type="number" name="prazo" min="1" value="${c.prazoDias}"></label>
   <button class="btn pri">Gerar ofícios e registrar encaminhamento</button>
  </form>
@@ -521,7 +582,7 @@ function telaDoc(){const x=casoAtual();const d=x?.documentos.find(z=>z.id===S.do
  <div class="docwrap"><div class="folha">${cabecalho(c)}<div id="docCorpo" contenteditable="${S.preview?'false':'true'}">${d.html}</div></div></div>
  ${artigosDoc(d).length?`<div class="card stack"><h2>Conferir os artigos citados</h2><p class="small mut" style="margin:0">Texto da Lei nº 8.069/90 guardado no app. Confira sempre no texto oficial em planalto.gov.br.</p>${artigosDoc(d).map(k=>`<div><b>${esc(ECA[k].r)}</b> <span class="tag">${ECA[k].k==='texto'?'texto da lei':'resumo'}</span><p style="margin:4px 0 0" class="small">${esc(ECA[k].t)}</p></div>`).join('<hr>')}</div>`:''}`}
 
-function htmlOficio(x,o,num,prazo,c,u){const v=x.vitimas[0]||{};const resp=o.responsaveis[0];
+function htmlOficio(x,o,num,prazo,c,u,servico){const v=x.vitimas[0]||{};const resp=o.responsaveis[0];
  const art=o.tipo==='Ministério Público'?'136-IV':o.tipo==='Judiciário'?'136-V':'136-III-a';
  const verbo=o.tipo==='Ministério Público'||o.tipo==='Judiciário'?'ENCAMINHAR':'REQUISITAR';
  const idade=idadeDe(v.nascimento,v.idade);
@@ -530,7 +591,7 @@ function htmlOficio(x,o,num,prazo,c,u){const v=x.vitimas[0]||{};const resp=o.res
  <p>A(o) Sr(a). ${esc(resp?.nome||'Responsável pelo órgão')}<br>${esc(resp?.cargo||'')}${resp?.cargo?'<br>':''}${esc(o.nome)}<br>${esc(o.endereco||'')}</p>
  <p><b>Assunto:</b> ${verbo==='REQUISITAR'?'Requisição de serviço':'Encaminhamento'} – Caso nº ${esc(x.numero)}</p>
  <p>Senhor(a),</p>
- <p style="text-align:justify">O ${esc(c.nome)} de ${esc(c.cidade)}, órgão permanente e autônomo, não jurisdicional, encarregado pela sociedade de zelar pelo cumprimento dos direitos da criança e do adolescente (art. 131 da Lei nº 8.069/90 – ECA), no exercício da atribuição prevista no ${esc(ECA[art].r.replace('Art.','art.'))}, da referida Lei, vem ${verbo} a este órgão a situação envolvendo a criança/adolescente <b>${esc(iniciais(v.nome))}</b>${idade!=null?', '+idade+' anos':''}, para as providências cabíveis no âmbito de sua competência.</p>
+ <p style="text-align:justify">O ${esc(c.nome)} de ${esc(c.cidade)}, órgão permanente e autônomo, não jurisdicional, encarregado pela sociedade de zelar pelo cumprimento dos direitos da criança e do adolescente (art. 131 da Lei nº 8.069/90 – ECA), no exercício da atribuição prevista no ${esc(ECA[art].r.replace('Art.','art.'))}, da referida Lei, ${verbo==='REQUISITAR'&&servico?`vem REQUISITAR a este órgão, em favor da criança/adolescente <b>${esc(iniciais(v.nome))}</b>${idade!=null?', '+idade+' anos':''} e de sua família, o seguinte serviço: <b>${esc(servico)}</b>, no âmbito de sua competência.`:`vem ${verbo} a este órgão a situação envolvendo a criança/adolescente <b>${esc(iniciais(v.nome))}</b>${idade!=null?', '+idade+' anos':''}, para as providências cabíveis no âmbito de sua competência.`}</p>
  <p style="text-align:justify"><b>Síntese dos fatos:</b> ${esc(x.sintese||'[escreva aqui a síntese dos fatos]')}</p>
  <p style="text-align:justify"><b>Fundamentação:</b> ${fund.map(k=>esc(ECA[k].r.replace('Art.','art.'))).join('; ')}, da Lei nº 8.069/90.</p>
  <p style="text-align:justify">Solicitamos que este Conselho seja informado sobre o recebimento deste ofício e sobre as providências adotadas, no prazo de ${prazo} dias.</p>
@@ -612,14 +673,14 @@ function telaConfig(){const c=Cx();return `<h1>Configurações do Conselho</h1>
 
 /* ---------- Painel do administrador ---------- */
 function telaAdmin(){return `<h1>Painel do administrador</h1>
- <div class="note">${ic('shield',16)} Você controla licenças, Conselhos, acessos e a base do ECA. <b>O conteúdo dos casos não aparece aqui</b>: os casos pertencem a cada Conselho (sigilo do ECA e LGPD).</div>
- <div class="row"><button class="btn pri sm" data-act="admNovoConselho">${ic('plus',18,'#fff')} Novo Conselho / licença</button><button class="btn sm" data-act="admAcessos">Registro de acessos</button><button class="btn sm" data-act="admECA">Base do ECA</button></div>
- ${DB.conselhos.map(c=>{const us=DB.users.filter(u=>u.conselhoId===c.id);const nc=DB.casos.filter(x=>x.conselhoId===c.id).length;const venc=c.validade<hoje();
-  return `<div class="card stack"><div class="row" style="justify-content:space-between"><div><h2>${esc(c.nome)} – ${esc(c.cidade)}/${esc(c.uf)}</h2><p class="small mut" style="margin:4px 0 0">Código de ativação: <b>${esc(c.codigo)}</b> · válido até ${fData(c.validade)} · ${nc} caso(s) · ${us.length} conselheiro(s)</p></div>
-   <span class="tag ${c.status==='ativo'&&!venc?'green':'red'}">${c.status==='ativo'?(venc?'Vencida':'Ativa'):'Bloqueada'}</span></div>
-   <div class="row"><button class="btn sm" data-act="admStatus" data-id="${c.id}">${c.status==='ativo'?'Bloquear licença':'Liberar licença'}</button><button class="btn sm" data-act="admRenovar" data-id="${c.id}">Renovar +1 ano</button><button class="btn sm" data-act="admCodigo" data-id="${c.id}">Gerar novo código</button></div>
-   ${us.length?`<div class="scroll"><table><tr><th>Conselheiro</th><th>CPF</th><th>Situação</th><th>Ações</th></tr>${us.map(u=>`<tr><td>${esc(u.nome)}</td><td>${esc(u.cpf)}</td><td>${u.ativo?'<span class="tag green">Ativo</span>':'<span class="tag">Inativo</span>'}</td><td><div class="row" style="gap:6px"><button class="btn sm" data-act="admUserAtivo" data-id="${u.id}">${u.ativo?'Desativar':'Ativar'}</button><button class="btn sm" data-act="admTransferir" data-id="${u.id}">Transferir casos</button><button class="btn sm" data-act="admResetSenha" data-id="${u.id}">Nova senha</button></div></td></tr>`).join('')}</table></div>`:'<p class="small mut" style="margin:0">Nenhum conselheiro ativou o acesso ainda.</p>'}</div>`}).join('')}
- <div class="card stack"><h2>Próxima etapa (produto final)</h2><p class="small" style="margin:0">Servidor com sincronização entre aparelhos, cobrança automática da licença pelo Mercado Pago, link para os órgãos confirmarem o recebimento, transcrição automática de áudio e app nas lojas.</p></div>`}
+ <div class="note">${ic('shield',16)} Cada conselheiro compra a própria licença. Os casos ficam no Conselho e passam ao sucessor no fim do mandato. <b>O conteúdo dos casos não aparece aqui</b> (sigilo do ECA e LGPD).</div>
+ <div class="row"><button class="btn pri sm" data-act="admNovoConselho">${ic('plus',18,'#fff')} Novo Conselho (cidade)</button><button class="btn sm" data-act="admAcessos">Registro de acessos</button><button class="btn sm" data-act="admECA">Base do ECA</button></div>
+ ${DB.conselhos.map(c=>{const us=DB.users.filter(u=>u.conselhoId===c.id);const nc=DB.casos.filter(x=>x.conselhoId===c.id).length;const ls=DB.licencas.filter(l=>l.conselhoId===c.id);
+  return `<div class="card stack"><div class="row" style="justify-content:space-between"><div><h2>${esc(c.nome)} – ${esc(c.cidade)}/${esc(c.uf)}</h2><p class="small mut" style="margin:4px 0 0">${nc} caso(s) · ${us.length} conselheiro(s) · ${ls.filter(l=>l.status==='ativa'&&l.validade>=hoje()).length} licença(s) em dia</p></div>
+   <button class="btn pri sm" data-act="admNovaLic" data-id="${c.id}">${ic('plus',18,'#fff')} Nova licença de conselheiro</button></div>
+   ${ls.length?`<div class="scroll"><table><tr><th>Comprador</th><th>Código</th><th>Válida até</th><th>Situação</th><th>Ações</th></tr>${ls.map(l=>{const u=DB.users.find(z=>z.id===l.userId);const venc=l.validade<hoje();return `<tr><td>${esc(l.comprador)}${u?'<br><span class="small mut">'+esc(u.nome)+'</span>':l.demo?'':'<br><span class="small mut">ainda não ativada</span>'}</td><td><b>${esc(l.codigo)}</b></td><td style="white-space:nowrap">${fData(l.validade)}</td><td><span class="tag ${l.status==='ativa'&&!venc?'green':'red'}">${l.status!=='ativa'?'Bloqueada':venc?'Vencida':'Em dia'}</span></td><td><div class="row" style="gap:6px"><button class="btn sm" data-act="admLicStatus" data-id="${l.id}">${l.status==='ativa'?'Bloquear':'Liberar'}</button><button class="btn sm" data-act="admLicRenovar" data-id="${l.id}" data-d="30">+30 dias</button><button class="btn sm" data-act="admLicRenovar" data-id="${l.id}" data-d="365">+1 ano</button></div></td></tr>`}).join('')}</table></div>`:'<p class="small mut" style="margin:0">Nenhuma licença gerada para este Conselho.</p>'}
+   ${us.length?`<h3>Conselheiros</h3><div class="scroll"><table><tr><th>Conselheiro</th><th>CPF</th><th>Situação</th><th>Ações</th></tr>${us.map(u=>`<tr><td>${esc(u.nome)}</td><td>${esc(u.cpf)}</td><td>${u.ativo?'<span class="tag green">Ativo</span>':'<span class="tag">Inativo</span>'}</td><td><div class="row" style="gap:6px"><button class="btn sm" data-act="admUserAtivo" data-id="${u.id}">${u.ativo?'Desativar':'Ativar'}</button><button class="btn sm" data-act="admTransferir" data-id="${u.id}">Transferir casos</button><button class="btn sm" data-act="admResetSenha" data-id="${u.id}">Nova senha</button></div></td></tr>`).join('')}</table></div>`:''}</div>`}).join('')}
+ <div class="card stack"><h2>Próxima etapa (produto final)</h2><p class="small" style="margin:0">Servidor com sincronização entre aparelhos, cobrança automática da licença pelo Mercado Pago, link para os órgãos confirmarem o recebimento e app instalável no seu domínio.</p></div>`}
 
 /* ================= Ações ================= */
 const ACT={
@@ -674,10 +735,10 @@ const ACT={
  relGerarDoc:()=>relatorioMensalDoc(),
  meusAcessos:()=>{const u=userAt();const l=DB.acessos.filter(a=>a.nome===u.nome).slice(0,40);modal(`<h2>Meus acessos</h2><div class="scroll"><table><tr><th>Quando</th><th>O quê</th><th>Aparelho</th></tr>${l.map(a=>`<tr><td style="white-space:nowrap">${fData(a.data)}</td><td>${esc(a.acao)}</td><td>${esc(a.aparelho)}</td></tr>`).join('')}</table></div><button class="btn pri" data-act="fechar">Fechar</button>`)},
  trocarSenha:()=>modal(`<h2>Trocar minha senha</h2><form data-form="senha" class="stack"><label class="f">Senha atual<input type="password" name="a" required autocomplete="current-password"></label><label class="f">Nova senha (mínimo 4, com letras e números)<input type="password" name="n1" minlength="4" required autocomplete="new-password"></label><label class="f">Repita a nova senha<input type="password" name="n2" minlength="4" required autocomplete="new-password"></label><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Trocar</button></div></form>`),
- admNovoConselho:()=>modal(`<h2>Novo Conselho / licença</h2><form data-form="admConselho" class="stack"><label class="f">Cidade<input type="text" name="cidade" required></label><label class="f">UF<input type="text" name="uf" maxlength="2" required value="PA"></label><label class="f">Telefone do Conselho<input type="tel" name="tel"></label><label class="f">Validade da licença<input type="date" name="val" value="${somaDias(hoje(),365)}"></label><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Criar e gerar código</button></div></form>`),
- admStatus:t=>{const c=DB.conselhos.find(z=>z.id===t.dataset.id);c.status=c.status==='ativo'?'bloqueado':'ativo';logG(`Licença de ${c.cidade}: ${c.status}`);salvar();render()},
- admRenovar:t=>{const c=DB.conselhos.find(z=>z.id===t.dataset.id);c.validade=somaDias(c.validade>hoje()?c.validade:hoje(),365);logG(`Renovou licença de ${c.cidade}`);salvar();render()},
- admCodigo:t=>{const c=DB.conselhos.find(z=>z.id===t.dataset.id);c.codigo=gerarCodigo(c.cidade);logG(`Novo código para ${c.cidade}`);salvar();render()},
+ admNovoConselho:()=>modal(`<h2>Novo Conselho (cidade)</h2><form data-form="admConselho" class="stack"><label class="f">Cidade<input type="text" name="cidade" required></label><label class="f">UF<input type="text" name="uf" maxlength="2" required value="PA"></label><label class="f">Telefone do Conselho<input type="tel" name="tel"></label><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Criar Conselho</button></div></form>`),
+ admNovaLic:t=>{S.licConselho=t.dataset.id;modal(`<h2>Nova licença de conselheiro</h2><p class="small mut" style="margin:0">Gere depois de receber o pagamento. O código vale para um conselheiro.</p><form data-form="admLic" class="stack"><label class="f">Nome do comprador<input type="text" name="comp" required></label><label class="f">Válida até<input type="date" name="val" value="${somaDias(hoje(),30)}" required></label><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Gerar código</button></div></form>`)},
+ admLicStatus:t=>{const l=DB.licencas.find(z=>z.id===t.dataset.id);l.status=l.status==='ativa'?'bloqueada':'ativa';logG(`Licença ${l.codigo}: ${l.status}`);salvar();render()},
+ admLicRenovar:t=>{const l=DB.licencas.find(z=>z.id===t.dataset.id);const n=Number(t.dataset.d);l.validade=somaDias(l.validade>hoje()?l.validade:hoje(),n);logG(`Renovou licença ${l.codigo} (+${n} dias)`);salvar();render();toast('Válida até '+fData(l.validade))},
  admUserAtivo:t=>{const u=DB.users.find(z=>z.id===t.dataset.id);u.ativo=!u.ativo;logG(`${u.ativo?'Ativou':'Desativou'} ${u.nome}`);salvar();render()},
  admTransferir:t=>{const u=DB.users.find(z=>z.id===t.dataset.id);const outros=DB.users.filter(z=>z.conselhoId===u.conselhoId&&z.id!==u.id);const n=DB.casos.filter(x=>x.donoId===u.id).length;
   if(!outros.length)return modal(`<h2>Transferir casos</h2><p style="margin:0">O sucessor precisa ativar o acesso dele primeiro, com o código do Conselho.</p><button class="btn pri" data-act="fechar">Entendi</button>`);
@@ -690,6 +751,7 @@ function go(v){S.view=v;render();window.scrollTo(0,0)}
 function msgApoio(){const c=Cx();const l=$('#locTxt')?.value||'';return `${c.nome} de ${c.cidade}-${c.uf} solicita APOIO / REFORÇO DE SEGURANÇA.${l?' Local: '+l+'.':''}${S.locLink?' Mapa: '+S.locLink:''} Contato do Conselho: ${c.telefone}.`}
 function bloqueado(){if(DB.bloqAte&&Date.now()<DB.bloqAte){toast('Muitas tentativas erradas. Tente de novo em '+Math.ceil((DB.bloqAte-Date.now())/60000)+' minuto(s).',5000);return true}return false}
 function falhou(msg){DB.falhas=(DB.falhas||0)+1;if(DB.falhas>=5){DB.bloqAte=Date.now()+5*60000;DB.falhas=0;logG('Acesso bloqueado por 5 minutos após 5 senhas erradas','Sistema');toast('5 senhas erradas: acesso bloqueado por 5 minutos neste aparelho.',6000)}else toast(msg+' Tentativa '+DB.falhas+' de 5.');salvar()}
+function addExemplos(c){[['Hospital / UPA','Hospital Municipal'],['CAPS','CAPS']].forEach(([t,n])=>{if(!DB.orgaos.some(o=>o.conselhoId===c.id&&o.tipo===t))DB.orgaos.push({id:uid(),conselhoId:c.id,tipo:t,nome:n+(c.cidade?' de '+c.cidade:''),endereco:'',telefone:'',email:'',social:'',responsaveis:[],exemplo:true})})}
 function gerarCodigo(cidade){return norm(cidade).replace(/[^a-z]/g,'').slice(0,8).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase()}
 function guardarDoc(log){const x=casoAtual();const d=x?.documentos.find(z=>z.id===S.docId);const el=$('#docCorpo');if(d&&el&&!S.preview){d.html=el.innerHTML;d.atualizado=agora();if(log)logC(x,'Editou '+d.titulo);salvar()}}
 function docCompleto(d,c){return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(d.titulo)}</title><style>body{font:15px/1.6 "Times New Roman",serif;max-width:794px;margin:24px auto;padding:0 40px;color:#111}.tb{text-align:center;border-bottom:2px solid #17305E;padding-bottom:10px;margin-bottom:22px}.tb img{max-width:100%;max-height:90px}.tb div{font:12px Arial,sans-serif;color:#333;margin-top:6px}p{margin:0 0 10px}</style></head><body>${cabecalho(c)}${d.html}<p style="margin-top:30px;font:10px Arial,sans-serif;color:#666;text-align:right">Gerado por Rede Protege · RCMsistemas</p></body></html>`}
@@ -732,6 +794,12 @@ ${rel}`;
   <div class="row"><button type="button" class="btn pri sm" data-act="usarIA">Usar esta síntese e situação</button></div></div>`;
   logC(x,'Pediu sugestão da IA (dados anonimizados)');salvar();
  }catch(e){box.innerHTML=`<div class="note warn">A IA não respondeu agora${e&&e.code==='not_granted'?' (acesso não autorizado)':''}. Escreva a síntese manualmente.</div>`}}
+ACT.guiaIA=async()=>{const x=casoAtual();const pares=mapaAnonimo(x);const rel=anonimizar(x.relato||'',pares);const box=$('#guiaIA');box.innerHTML='<div class="note">A IA está analisando (sem dados pessoais)…</div>';
+ const prompt=`Você orienta um conselheiro tutelar no Brasil. Dados pessoais foram trocados por marcadores entre colchetes.
+Situação marcada: ${x.tipos.map(t=>TIPOS[t].n).join('; ')||'não informada'}.
+Relato: ${rel||'(sem relato)'}
+Com base no ECA (Lei 8.069/90), diga em linguagem simples, em até 12 itens curtos: o que cabe ao Conselho Tutelar fazer agora; o que evitar (ex.: revitimização); quais medidas de proteção (art. 101) ou aos pais (art. 129) cabem; para quais órgãos encaminhar (delegacia, hospital/UPA, CREAS, CRAS, CAPS, escola, Ministério Público, Justiça, Defensoria); e o que é requisição direta (art. 136, III, "a") ou comunicação ao Ministério Público. Lembre que o Conselho não resolve o caso: orienta, requisita e encaminha. Não invente artigos; se não tiver certeza, diga para conferir. Responda em lista simples.`;
+ try{const r=await IA(prompt,{modelTier:'default'});box.innerHTML=`<div class="note"><b>Orientação da IA</b> (confira com o colegiado)<p style="margin:6px 0 0;white-space:pre-line">${esc(restaurar(r.text,pares))}</p></div>`;logC(x,'Pediu orientação da IA (dados anonimizados)');salvar()}catch(e){box.innerHTML='<div class="note warn">A IA não respondeu agora. Tente de novo em instantes.</div>'}};
 ACT.usarIA=()=>{const x=casoAtual();x.sintese=S.iaSug.sint;S.iaSug.tipos.forEach(t=>{if(!x.tipos.includes(t))x.tipos.push(t)});logC(x,'Aceitou a síntese sugerida pela IA');salvar();render();toast('Síntese aplicada. Revise o texto.')};
 async function revisarIA(){guardarDoc();const x=casoAtual(),d=x.documentos.find(z=>z.id===S.docId);const pares=mapaAnonimo(x);const tmp=document.createElement('div');tmp.innerHTML=d.html;const txt=anonimizar(tmp.innerText,pares);const box=$('#iaRev');box.innerHTML='<div class="note">A IA está revisando o documento (sem dados pessoais)…</div>';
  const prompt=`Revise este documento de um Conselho Tutelar brasileiro. Marcadores entre colchetes substituem dados pessoais. Aponte, em até 6 itens curtos: erros de português; citações de artigos do ECA (Lei 8.069/90) que pareçam incorretas; trechos que digam ao órgão destinatário o que ele deve fazer (o Conselho apenas encaminha/requisita); qualquer informação que possa identificar o denunciante; linguagem que possa comprometer o conselheiro. Se estiver tudo certo, diga isso. Responda em lista simples, em português.
@@ -755,11 +823,11 @@ const FORM={
  login:async f=>{if(bloqueado())return;const u0=norm(f.u.value),ud=digitos(f.u.value);const u=DB.users.find(z=>(ud.length===11&&digitos(z.cpf)===ud)||(z.email&&norm(z.email)===u0));
   if(!u||await sha(u.salt+f.s.value)!==u.hash)return falhou('CPF/e-mail ou senha incorretos.');
   if(!u.ativo)return toast('Seu acesso está desativado. Fale com o administrador.');
-  const c=DB.conselhos.find(z=>z.id===u.conselhoId);if(!c||c.status!=='ativo')return toast('A licença deste Conselho está bloqueada. Fale com a RCMsistemas.');if(c.validade<hoje())return toast('A licença deste Conselho venceu. Fale com a RCMsistemas para renovar.');
+  const c=DB.conselhos.find(z=>z.id===u.conselhoId);const l=DB.licencas.find(z=>z.id===u.licencaId);if(!c||!l||l.status!=='ativa')return toast('Sua licença está bloqueada. Fale com a rcmsistemas.');if(l.validade<hoje())return toast('Sua licença venceu em '+fData(l.validade)+'. Fale com a rcmsistemas para renovar.');
   DB.falhas=0;S.sess={tipo:'cons',userId:u.id,conselhoId:c.id};DB.ultimoConselho=c.id;S.ultimo=Date.now();logG('Entrou no sistema',u.nome);salvar();go('inicio')},
- ativar:async f=>{const c=DB.conselhos.find(z=>z.codigo.toUpperCase()===f.cod.value.trim().toUpperCase());if(!c)return toast('Código de ativação inválido.');if(c.status!=='ativo')return toast('Licença bloqueada. Fale com a RCMsistemas.');
+ ativar:async f=>{const l=DB.licencas.find(z=>z.codigo.toUpperCase()===f.cod.value.trim().toUpperCase());if(!l)return toast('Código de licença inválido.');if(l.userId&&!l.demo)return toast('Este código já foi usado. Cada licença vale para um conselheiro.');if(l.status!=='ativa')return toast('Licença bloqueada. Fale com a rcmsistemas.');if(l.validade<hoje())return toast('Esta licença venceu. Fale com a rcmsistemas.');const c=DB.conselhos.find(z=>z.id===l.conselhoId);if(!c)return toast('Conselho da licença não encontrado.');
   if(f.s1.value!==f.s2.value)return toast('As senhas não conferem.');if(!senhaOk(f.s1.value))return toast(MSG_SENHA);if(digitos(f.cpf.value).length!==11)return toast('Confira o CPF (11 números).');if(DB.users.some(u=>digitos(u.cpf)===digitos(f.cpf.value)))return toast('Este CPF já tem acesso. Use "Entrar".');
-  const salt=uid();const u={id:uid(),conselhoId:c.id,nome:f.nome.value.trim(),cpf:f.cpf.value.trim(),email:f.email.value.trim(),salt,hash:await sha(salt+f.s1.value),ativo:true,criado:agora()};DB.users.push(u);
+  const salt=uid();const u={id:uid(),conselhoId:c.id,licencaId:l.id,nome:f.nome.value.trim(),cpf:f.cpf.value.trim(),email:f.email.value.trim(),salt,hash:await sha(salt+f.s1.value),ativo:true,criado:agora()};DB.users.push(u);if(!l.demo)l.userId=u.id;
   S.sess={tipo:'cons',userId:u.id,conselhoId:c.id};DB.ultimoConselho=c.id;logG('Ativou o acesso com código',u.nome);salvar();toast('Acesso criado. Bem-vindo(a)!');go('inicio')},
  adminLogin:async f=>{if(bloqueado())return;if(!DB.admin||await sha(DB.admin.salt+f.s.value)!==DB.admin.hash)return falhou('Senha incorreta.');DB.falhas=0;S.sess={tipo:'admin'};logG('Entrou no painel do administrador',DB.admin.nome);salvar();go('admin')},
  novo:async f=>{const o=lerNovo();const c=Cx(),u=userAt();c.casoSeq++;const ano=new Date().getFullYear();
@@ -769,7 +837,7 @@ const FORM={
    denunciado:{nome:o.d_nome,apelido:o.d_apelido,contato:o.d_contato,idade:o.d_idade,endereco:o.d_end,rg:o.d_rg,orgaoExp:o.d_oe,nascimento:o.d_nasc,cpf:o.d_cpf},
    tipos:o.tipos||[],relato:o.relato||'',sintese:'',atendimentos:[{data:agora(),descricao:'Atendimento inicial: '+({presencial:'presencial no Conselho',telefone:'por telefone',anonima:'denúncia anônima',outro:'encaminhamento de órgão'}[o.origem]||''),por:u.nome}],
    audios:[],scans:[],encaminhamentos:[],documentos:[],sipia:{lancado:false,numero:'',data:'',passos:{}},log:[]};
-  DB.casos.push(x);logC(x,'Criou o caso');S.novo=null;salvar();S.casoId=x.id;S.tab=x.tipos.length?'enc':'resumo';toast('Caso '+x.numero+' criado.');go('caso')},
+  DB.casos.push(x);logC(x,'Criou o caso');S.novo=null;salvar();S.casoId=x.id;S.tab=x.tipos.length?'guia':'resumo';toast('Caso '+x.numero+' criado.');go('caso')},
  resumo:f=>{const x=casoAtual();const g=n=>f[n]?.value||'';Object.assign(x.vitimas[0],{nome:g('v_nome'),nascimento:g('v_nasc'),idade:g('v_idade'),escola:g('v_escola'),endereco:g('v_end')});
   x.responsavel={nome:g('r_nome'),parentesco:g('r_par'),contato:g('r_contato')};
   const antes=docsPendentes(x).length;x.denunciado={nome:g('d_nome'),apelido:g('d_apelido'),contato:g('d_contato'),idade:g('d_idade'),endereco:g('d_end'),rg:g('d_rg'),orgaoExp:g('d_oe'),nascimento:g('d_nasc'),cpf:g('d_cpf')};
@@ -777,7 +845,7 @@ const FORM={
  relato:f=>{const x=casoAtual();x.relato=f.relato.value;x.sintese=f.sintese.value;logC(x,'Atualizou relato/síntese');salvar();toast('Relato salvo.')},
  encaminhar:f=>{const x=casoAtual(),c=Cx(),u=userAt();const ids=[...f.querySelectorAll('[name=org]:checked')].map(i=>i.value);if(!ids.length)return toast('Escolha pelo menos um órgão.');
   const prazo=Math.max(1,Number(f.prazo.value)||c.prazoDias);const ano=new Date().getFullYear();
-  ids.forEach(id=>{const o=DB.orgaos.find(z=>z.id===id);c.oficioSeq++;const num=`${String(c.oficioSeq).padStart(3,'0')}/${ano}`;const r=htmlOficio(x,o,num,prazo,c,u);
+  ids.forEach(id=>{const o=DB.orgaos.find(z=>z.id===id);c.oficioSeq++;const num=`${String(c.oficioSeq).padStart(3,'0')}/${ano}`;const r=htmlOficio(x,o,num,prazo,c,u,(f.servico?.value||'').trim());
    const d={id:uid(),tipo:'oficio',titulo:`Ofício ${num} – ${o.nome}`,html:r.html,artigos:r.art,criado:agora(),atualizado:agora()};x.documentos.push(d);
    x.encaminhamentos.push({id:uid(),orgaoId:o.id,orgaoNome:o.nome,data:hoje(),prazo:somaDias(hoje(),prazo),status:'enviado',oficioNum:num,docId:d.id});logC(x,`Acionou ${o.nome} (ofício ${num})`)});
   salvar();toast(ids.length+' ofício(s) gerado(s). Revise cada um em "Ofícios e relatório".',4500);render()},
@@ -792,7 +860,8 @@ const FORM={
  cofre:async f=>{const u=userAt();if(await sha(u.salt+f.s.value)!==u.hash)return toast('Senha incorreta.');const x=casoAtual();logC(x,`ABRIU O COFRE – requisição ${f.num.value} (${f.org.value})`);S.cofreAberto=S.cofreId;salvar();modal('');render()},
  apagar:async f=>{const x=casoAtual();const u2=DB.users.find(z=>z.id===f.u.value);if(!u2||await sha(u2.salt+f.s.value)!==u2.hash)return toast('Senha de quem confirma está incorreta.');
   const a=x.audios.find(z=>z.id===S.apagarId);await idbDel('blobs',a.id);a.apagado={em:agora(),por1:userAt().nome,por2:u2.nome,motivo:f.motivo.value};logC(x,`Apagou áudio (${f.motivo.value}) – confirmado por ${u2.nome}`);salvar();modal('');render();toast('Áudio apagado. O registro foi mantido.')},
- admConselho:f=>{const c=novoConselho({cidade:f.cidade.value.trim(),uf:f.uf.value.trim().toUpperCase(),telefone:f.tel.value.trim(),validade:f.val.value,codigo:gerarCodigo(f.cidade.value)});DB.conselhos.push(c);logG('Criou licença para '+c.cidade);salvar();modal('');render();toast('Licença criada. Código: '+c.codigo,6000)},
+ admConselho:f=>{const c=novoConselho({cidade:f.cidade.value.trim(),uf:f.uf.value.trim().toUpperCase(),telefone:f.tel.value.trim()});DB.conselhos.push(c);addExemplos(c);logG('Criou o Conselho de '+c.cidade);salvar();modal('');render();toast('Conselho criado. Agora gere as licenças dos conselheiros.',5000)},
+ admLic:f=>{const c=DB.conselhos.find(z=>z.id===S.licConselho);const l={id:uid(),codigo:gerarCodigo(c.cidade),conselhoId:c.id,comprador:f.comp.value.trim(),validade:f.val.value,status:'ativa',demo:false,userId:null,criado:agora()};DB.licencas.push(l);logG(`Gerou licença ${l.codigo} para ${l.comprador}`);salvar();modal(`<h2>Licença gerada</h2><p style="margin:0">Envie este código para <b>${esc(l.comprador)}</b>:</p><p style="font:700 26px Archivo;margin:0">${esc(l.codigo)}</p><p class="small mut" style="margin:0">Válida até ${fData(l.validade)}. Ele usa em "Primeiro acesso".</p><button class="btn pri" data-act="fechar">Pronto</button>`);render()},
  transferir:f=>{const de=S.transfDe,para=f.para.value;let n=0;DB.casos.forEach(x=>{if(x.donoId===de){x.donoId=para;x.log.push({data:agora(),nome:'Administrador',acao:'Caso transferido ao sucessor (fim de mandato)',aparelho:aparelho()});n++}});const u=DB.users.find(z=>z.id===de);u.ativo=false;logG(`Transferiu ${n} caso(s) de ${u.nome}`);salvar();modal('');render();toast(n+' caso(s) transferido(s).')}
 };
 const CHANGE={
@@ -819,6 +888,8 @@ setInterval(()=>{if(S.sess&&Date.now()-S.ultimo>10*60*1000){guardarDoc();logG('B
 /* ================= Início ================= */
 (async()=>{idb=await abrirIDB();if(!idb)semDisco=true;
  let d=await idbGet('kv','db');if(!d||!d.v)d=seed();DB=d;
+ if(!DB.licencas){DB.licencas=DB.conselhos.filter(c=>c.codigo).map(c=>({id:uid(),codigo:c.codigo,conselhoId:c.id,comprador:'Demonstração (uso livre)',validade:somaDias(hoje(),365),status:'ativa',demo:true,userId:null}));DB.users.forEach(u=>{const l=DB.licencas.find(z=>z.conselhoId===u.conselhoId);if(l&&!u.licencaId)u.licencaId=l.id})}
+ if(!DB.v2){DB.conselhos.forEach(addExemplos);DB.v2=true}
  DB.conselhos.forEach(c=>{if(c.logo==null&&c.codigo==='CURUCA-2026')c.logo=LOGO_DEF;if(c.emblema==null&&c.codigo==='CURUCA-2026')c.emblema=EMB_DEF});
  S.view=DB.admin?'capa':'setup';salvar();render();ligarRecursos()})();
 }
