@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rede Protege</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17305E">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rede Protege">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -239,6 +245,11 @@ function seed(){
   orgaos:[o('CRAS','CRAS Centro'),o('CREAS','CREAS Municipal'),o('Saúde','Unidade Básica de Saúde Centro'),o('Escola','Secretaria Municipal de Educação'),o('Delegacia','Delegacia de Polícia Civil'),o('Ministério Público','Promotoria de Justiça de Curuçá'),o('Judiciário','Fórum da Comarca de Curuçá')]};
 }
 
+/* ================= Instalação (PWA) ================= */
+let promptInstalar=null,podeInstalar=false;const ehIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;podeInstalar=true;if(S.view==='capa')render()});
+window.addEventListener('appinstalled',()=>{podeInstalar=false;promptInstalar=null;toast('Aplicativo instalado. Procure o ícone Rede Protege.');if(S.view==='capa')render()});
+if((location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 /* ================= Recursos do Claude (opcionais) ================= */
 let IA=null, DITA=null, DL=null;
 function ligarRecursos(){
@@ -286,6 +297,7 @@ function telaCapa(){const c=Cx();const tel=c.telefone||'';
   ${emg}
  </div>
  <div style="flex:1"></div>
+ ${podeInstalar?'<button class="entrar" style="background:#2DD4BF;color:#0B1F3A" data-act="instalar">Instalar o aplicativo neste aparelho</button>':''}${ehIOS&&!standalone?'<p class="small" style="margin:0;color:#D3DDF0;text-align:center">No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início".</p>':''}
  <button class="entrar" data-act="ir" data-v="login">Entrar no sistema</button>
  <div class="rod"><span>Desenvolvido por</span>${RCM}<b style="font-family:'Space Grotesk',Archivo;color:#fff;letter-spacing:-.3px;font-size:13px">rcm<span style="font-weight:500;color:#5EEAD4">sistemas</span></b><span>· LGPD</span></div>
  ${semDisco?'<p class="small" style="color:#FFD18A;margin:0;text-align:center">Atenção: este navegador não permite guardar dados. Nada será salvo ao fechar.</p>':''}
@@ -642,6 +654,7 @@ const ACT={
  docBaixar:async t=>{guardarDoc();const x=casoAtual(),d=x.documentos.find(z=>z.id===S.docId),c=Cx();const html=docCompleto(d,c);const ext='html';
   try{await DL.save({filename:`${d.titulo.replace(/[^\wÀ-ú -]/g,'').replace(/\s+/g,' ').trim()}.${ext}`,data:html});toast('Arquivo salvo. Abra e imprima pelo navegador.')}catch(e){toast(e&&e.code==='declined'?'Download cancelado.':'O download não está disponível aqui.')}},
  docRevisarIA:()=>revisarIA(),
+ instalar:async()=>{if(!promptInstalar)return;promptInstalar.prompt();try{await promptInstalar.userChoice}catch(e){}promptInstalar=null;podeInstalar=false;render()},
  gerarRelatorio:()=>{const x=casoAtual(),c=Cx(),u=userAt();const r=htmlRelatorio(x,c,u);const d={id:uid(),tipo:'relatorio',titulo:`Relatório do conselheiro – Caso ${x.numero}`,html:r.html,artigos:r.art,criado:agora(),atualizado:agora()};x.documentos.push(d);logC(x,'Gerou o relatório do conselheiro');salvar();S.docId=d.id;S.preview=false;go('doc')},
  analisarIA:()=>analisarIA(),
  ditar:t=>ditar(t.dataset.alvo),
