@@ -101,6 +101,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
  .side button.on{background:var(--soft);color:var(--navy2);font-weight:700}
  .bnav{display:none}.main{padding-bottom:0}
 }
+.plantao{display:flex;align-items:center;gap:8px;border:1.5px solid #B54708;background:light-dark(#FFF4E0,#46300E);color:light-dark(#8A3B00,#FFD18A);border-radius:12px;min-height:46px;padding:4px 12px;cursor:pointer;text-align:left;max-width:52vw}
+.plantao.ok{border-color:#2F855A;background:light-dark(#E6F4EA,#183A26);color:light-dark(#1F6B3E,#9BE3B5)}
+.plantao span{display:flex;flex-direction:column;line-height:1.15;min-width:0}.plantao small{font-size:11px;font-weight:600}.plantao b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.esc-dia{display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;align-items:center}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
 .tabs button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:99px;min-height:40px;padding:0 14px;cursor:pointer;white-space:nowrap;font-size:14px;font-weight:600;color:var(--mut)}
 .tabs button.on{background:var(--navy);border-color:var(--navy);color:#fff}
@@ -406,7 +410,7 @@ function moldura(conteudo,v){
  const bn=adm?'':[['inicio','home','Início'],['casos','folder','Casos'],['novo','plus',''],['rede','net','Rede'],['config','cog','Mais']].map(([k,i,t])=>k==='novo'?`<button data-act="ir" data-v="novo" aria-label="Novo atendimento"><span class="plus">${ic('plus',24,'#fff')}</span>Novo</button>`:`<button class="${v===k||(k==='config'&&v==='relatorios')?'on':''}" data-act="ir" data-v="${k}">${ic(i,22)}${t}</button>`).join('');
  return `<div class="shell"><nav class="side" aria-label="Menu">${side}<div style="flex:1"></div><button data-act="sair">${ic('out',20)} Sair</button></nav>
  <div class="main"><header class="top">${adm?RCM_N:`<img src="${emb(c)}" alt="">`}<div class="who"><b>${adm?'RCMsistemas · Administrador':'Rede Protege'}</b><span>${adm?'Painel geral':esc(userAt()?.nome||'')+' · '+esc(c.cidade)+' – '+esc(c.uf)}</span></div>
- <span class="tag green" title="Os dados ficam guardados neste aparelho">● Salvo</span><button class="btn ghost sm" data-act="sair" aria-label="Sair">${ic('out',20)}</button></header>
+ ${adm?'':botaoPlantao()}</header>
  <main class="page">${conteudo}</main></div>${bn?`<nav class="bnav" aria-label="Menu">${bn}</nav>`:''}</div>`}
 
 /* ---------- Início ---------- */
@@ -420,6 +424,7 @@ function telaInicio(){const u=userAt(),c=Cx(),cs=meusCasos(),ab=cs.filter(x=>x.s
   ${logoHTML(c,"max-width:100%;max-height:70px;width:auto")}
   <span class="small mut">${esc(c.leis)}</span></div>
  <div><p class="mut" style="margin:0">${saud},</p><h1>${esc(u?.nome||'')}</h1><p class="mut" style="margin:2px 0 0">Conselheiro(a) Tutelar · ${esc(c.cidade)} – ${esc(c.uf)}</p></div>
+ ${cardPlantao()}
  <button class="btn pri" style="min-height:62px;font-size:18px;border-radius:16px" data-act="ir" data-v="novo">${ic('plus',24,'#fff')} Novo atendimento</button>
  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
   <div class="card stat"><b>${ab.length}</b><span class="small mut">Casos em aberto</span></div>
@@ -674,8 +679,8 @@ function telaRelatorios(){const r=calcRel();const mx=Math.max(1,...Object.values
  <div class="row"><button class="btn pri" data-act="relGerarDoc">Gerar relatório no timbrado</button></div>`}
 
 /* ---------- Configurações ---------- */
-function telaConfig(){const c=Cx();return `<h1>Configurações do Conselho</h1>
- <div class="row"><button class="btn sm" data-act="ir" data-v="relatorios">${ic('chart',18)} Meu relatório</button><button class="btn sm" data-act="meusAcessos">${ic('lock',18)} Meus acessos</button><button class="btn sm" data-act="trocarSenha">Trocar minha senha</button></div>
+function telaConfig(){const c=Cx();return `<div class="row" style="justify-content:space-between"><h1>Configurações do Conselho</h1><button class="btn sm" data-act="sair">${ic('out',18)} Sair do sistema</button></div>
+ <div class="row"><button class="btn sm" data-act="escala">${ic('folder',18)} Escala de plantão</button><button class="btn sm" data-act="ir" data-v="relatorios">${ic('chart',18)} Meu relatório</button><button class="btn sm" data-act="meusAcessos">${ic('lock',18)} Meus acessos</button><button class="btn sm" data-act="trocarSenha">Trocar minha senha</button></div>
  <form data-form="config" class="stack">
  <div class="card stack"><h2>Timbrado e capa</h2><p class="small mut" style="margin:0">Cada Conselho coloca o próprio logo. Ele aparece na capa, no topo do app e em todos os documentos.</p>
   <div class="grid2"><div class="stack" style="gap:6px"><b class="small">Logo do timbrado (documentos)</b><span style="background:#fff;border-radius:8px;padding:6px;display:block">${logoHTML(c,"max-width:100%;max-height:70px;width:auto")}</span><label class="btn sm">Trocar logo do timbrado<input type="file" accept="image/*" data-change="logo" hidden></label></div>
@@ -701,6 +706,7 @@ function telaAdmin(){return `<h1>Painel do administrador</h1>
    ${ls.length?`<div class="scroll"><table><tr><th>Comprador</th><th>Código</th><th>Válida até</th><th>Situação</th><th>Ações</th></tr>${ls.map(l=>{const u=DB.users.find(z=>z.id===l.userId);const venc=l.validade<hoje();return `<tr><td>${esc(l.comprador)}${u?'<br><span class="small mut">'+esc(u.nome)+'</span>':l.demo?'':'<br><span class="small mut">ainda não ativada</span>'}</td><td><b>${esc(l.codigo)}</b></td><td style="white-space:nowrap">${fData(l.validade)}</td><td><span class="tag ${l.status==='ativa'&&!venc?'green':'red'}">${l.status!=='ativa'?'Bloqueada':venc?'Vencida':'Em dia'}</span></td><td><div class="row" style="gap:6px"><button class="btn sm" data-act="admLicStatus" data-id="${l.id}">${l.status==='ativa'?'Bloquear':'Liberar'}</button><button class="btn sm" data-act="admLicRenovar" data-id="${l.id}" data-d="30">+30 dias</button><button class="btn sm" data-act="admLicRenovar" data-id="${l.id}" data-d="365">+1 ano</button></div></td></tr>`}).join('')}</table></div>`:'<p class="small mut" style="margin:0">Nenhuma licença gerada para este Conselho.</p>'}
    ${us.length?`<h3>Conselheiros</h3><div class="scroll"><table><tr><th>Conselheiro</th><th>CPF</th><th>Situação</th><th>Ações</th></tr>${us.map(u=>`<tr><td>${esc(u.nome)}</td><td>${esc(u.cpf)}</td><td>${u.ativo?'<span class="tag green">Ativo</span>':'<span class="tag">Inativo</span>'}</td><td><div class="row" style="gap:6px"><button class="btn sm" data-act="admUserAtivo" data-id="${u.id}">${u.ativo?'Desativar':'Ativar'}</button><button class="btn sm" data-act="admTransferir" data-id="${u.id}">Transferir casos</button><button class="btn sm" data-act="admResetSenha" data-id="${u.id}">Nova senha</button></div></td></tr>`).join('')}</table></div>`:''}</div>`}).join('')}
  <div class="card stack"><h2>Próxima etapa (produto final)</h2><p class="small" style="margin:0">Servidor com sincronização entre aparelhos, cobrança automática da licença pelo Mercado Pago, link para os órgãos confirmarem o recebimento e app instalável no seu domínio.</p></div>`}
+
 
 /* ================= Ações ================= */
 const ACT={
@@ -784,6 +790,60 @@ function relatorioMensalDoc(){const r=calcRel(),c=Cx(),u=userAt();
  S.relDoc={titulo:`Relatório de atendimentos ${fData(r.de)} a ${fData(r.ate)}`,html};
  modal(`<h2>Relatório no timbrado</h2><div class="docwrap" style="padding:8px"><div class="folha" style="padding:20px">${cabecalho(c)}${html}</div></div><div class="row">${DL?'<button class="btn pri" data-act="relBaixar">Baixar para imprimir</button>':''}<button class="btn" data-act="fechar">Fechar</button></div>`)}
 ACT.relBaixar=async()=>{try{await DL.save({filename:S.relDoc.titulo.replace(/\//g,'-')+'.html',data:docCompleto(S.relDoc,Cx())});toast('Arquivo pronto.')}catch(e){toast('O download não foi concluído.')}};
+
+/* ================= Escala de plantão ================= */
+const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const DSEM=['dom','seg','ter','qua','qui','sex','sáb'];
+const mesDe=ds=>ds.slice(0,7);
+const nomeMes=m=>{const [y,mm]=m.split('-').map(Number);return MESES[mm-1]+' de '+y};
+const diasDoMes=m=>{const [y,mm]=m.split('-').map(Number);const n=new Date(y,mm,0).getDate();return Array.from({length:n},(_,i)=>`${m}-${pad(i+1)}`)};
+const somaMes=(m,k)=>{const [y,mm]=m.split('-').map(Number);const d=new Date(y,mm-1+k,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`};
+function escalaDe(c,m){DB.escalas=DB.escalas||{};DB.escalas[c.id]=DB.escalas[c.id]||{};return DB.escalas[c.id][m]}
+function plantonista(dia=hoje()){const c=Cx();const e=escalaDe(c,mesDe(dia));return e?.dias?.[dia]||''}
+function botaoPlantao(){const p=plantonista();const temEsc=!!escalaDe(Cx(),mesDe(hoje()));
+ return `<button class="plantao ${p?'ok':''}" data-act="escala" aria-label="Escala de plantão">${ic('shield',20)}<span><small>${p?'Plantão hoje':temEsc?'Plantão hoje':'Escala de '+MESES[new Date().getMonth()]}</small><b>${p?esc(p):temEsc?'ninguém na escala':'Enviar escala'}</b></span></button>`}
+function cardPlantao(){const p=plantonista();const am=plantonista(somaDias(hoje(),1));
+ return p?`<div class="card" style="display:flex;gap:14px;align-items:center;border:2px solid #2F855A"><span class="ico-c" style="background:#2F855A">${ic('shield',26,'#fff')}</span><span style="flex:1"><span class="small mut">Conselheiro(a) de plantão hoje</span><br><b style="font:700 22px Archivo,sans-serif">${esc(p)}</b>${am?`<br><span class="small mut">Amanhã: ${esc(am)}</span>`:''}</span><button class="btn sm" data-act="escala">Ver escala</button></div>`
+ :`<div class="note warn row" style="justify-content:space-between"><span>Ainda não há plantonista definido para hoje. Envie a foto da escala de ${MESES[new Date().getMonth()]}.</span><button class="btn sm" data-act="escala">Enviar escala</button></div>`}
+function modalEscala(){const c=Cx();const m=S.escMes||mesDe(hoje());const e=escalaDe(c,m)||{dias:{}};const nomes=[...new Set([...DB.users.filter(u=>u.conselhoId===c.id).map(u=>u.nome),...Object.values(e.dias||{})].filter(Boolean))];
+ const rod=(e.rodizio||nomes).slice(0,5);while(rod.length<5)rod.push('');
+ modal(`<div class="row" style="justify-content:space-between"><h2>Escala de plantão</h2><button class="btn ghost sm" data-act="fechar" aria-label="Fechar">✕</button></div>
+ <div class="row" style="justify-content:space-between"><button class="btn sm" data-act="escMes" data-k="-1" aria-label="Mês anterior">‹</button><b style="text-transform:capitalize">${esc(nomeMes(m))}</b><button class="btn sm" data-act="escMes" data-k="1" aria-label="Próximo mês">›</button></div>
+ <div class="card stack" style="padding:14px"><h3>1. Foto ou arquivo da escala</h3>
+  <p class="small mut" style="margin:0">No celular, abre a câmera para fotografar a escala. No computador, abre a pasta para escolher o arquivo.</p>
+  <div id="escImg">${e.imagemId?'<p class="small mut" style="margin:0">Carregando a escala…</p>':''}</div>
+  <label class="btn pri sm" style="align-self:flex-start">${ic('folder',18,'#fff')} ${e.imagemId?'Trocar a escala':'Tirar foto / escolher arquivo'}<input type="file" accept="image/*,application/pdf" capture="environment" data-change="escala" hidden></label>
+  ${e.imagemId&&IA&&!String(e.imagemTipo).includes('pdf')?'<button class="btn sm" data-act="escalaIA" style="align-self:flex-start">'+ic('shield',18)+' Ler a escala com IA</button><div id="escIA"></div>':''}
+ </div>
+ <div class="card stack" style="padding:14px"><h3>2. Preencher rápido pelo rodízio</h3>
+  <p class="small mut" style="margin:0">Coloque os conselheiros na ordem do plantão. O app preenche o mês inteiro, e você corrige o que for diferente.</p>
+  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${rod.map((n,i)=>`<input type="text" id="rod${i}" value="${esc(n)}" placeholder="${i+1}º conselheiro" list="consList" aria-label="${i+1}º conselheiro do rodízio">`).join('')}</div>
+  <div class="grid2"><label class="f">Quem começa no dia<input type="date" id="rodIni" value="${esc(e.rodIni||m+'-01')}"></label><label class="f">Cada plantão dura<select id="rodTipo"><option value="1">1 dia (24 horas)</option><option value="7" ${e.rodTipo==7?'selected':''}>1 semana</option></select></label></div>
+  <button class="btn sm" data-act="escalaRodizio" style="align-self:flex-start">Preencher o mês</button>
+ </div>
+ <form data-form="escala" class="card stack" style="padding:14px"><h3>3. Conferir e salvar</h3>
+  <datalist id="consList">${nomes.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <div class="stack" style="gap:6px">${diasDoMes(m).map(d=>{const dt=new Date(...d.split('-').map((v,i)=>i===1?v-1:+v));const ehHoje=d===hoje();return `<label class="esc-dia"><span class="small" style="${ehHoje?'font-weight:700;color:#2F855A':''}">${d.slice(8)}/${d.slice(5,7)} ${DSEM[dt.getDay()]}${ehHoje?' · hoje':''}</span><input type="text" name="d_${d}" value="${esc(e.dias?.[d]||'')}" list="consList" aria-label="Plantonista em ${fData(d)}"></label>`}).join('')}</div>
+  <button class="btn pri">Salvar escala de ${esc(MESES[Number(m.slice(5))-1])}</button>
+  <p class="small mut" style="margin:0">Nesta versão, a escala fica salva neste aparelho. Quando o servidor estiver pronto, ela aparecerá automaticamente para os 5 conselheiros.</p>
+ </form>`);
+ if(e.imagemId)idbGet('blobs',e.imagemId).then(b=>{const box=$('#escImg');if(!box)return;if(!b){box.innerHTML='<p class="small mut" style="margin:0">Arquivo não encontrado neste aparelho.</p>';return}const u=URL.createObjectURL(b);box.innerHTML=b.type.startsWith('image')?`<img src="${u}" alt="Escala de plantão de ${esc(nomeMes(m))}" style="width:100%;border-radius:10px;border:1px solid var(--line)">`:`<p class="small" style="margin:0">PDF da escala guardado (${Math.round(b.size/1024)} KB). Preencha os dias abaixo.</p>`})}
+function guardarEscalaForm(){const f=document.querySelector('[data-form="escala"]');if(!f)return null;const d={};f.querySelectorAll('input[name^="d_"]').forEach(i=>{if(i.value.trim())d[i.name.slice(2)]=i.value.trim()});return d}
+ACT.escala=()=>{S.escMes=mesDe(hoje());modalEscala()};
+ACT.escMes=t=>{S.escMes=somaMes(S.escMes||mesDe(hoje()),Number(t.dataset.k));modalEscala()};
+ACT.escalaRodizio=()=>{const ns=[0,1,2,3,4].map(i=>$('#rod'+i).value.trim()).filter(Boolean);if(!ns.length)return toast('Coloque pelo menos um nome no rodízio.');
+ const ini=$('#rodIni').value;const tipo=Number($('#rodTipo').value)||1;const m=S.escMes;if(!ini)return toast('Escolha o dia em que o rodízio começa.');
+ const [y,mm,dd]=ini.split('-').map(Number);const t0=new Date(y,mm-1,dd).getTime();
+ diasDoMes(m).forEach(d=>{const [a,b,cc]=d.split('-').map(Number);const dif=Math.round((new Date(a,b-1,cc).getTime()-t0)/86400000);const idx=((Math.floor(dif/tipo)%ns.length)+ns.length)%ns.length;const inp=document.querySelector(`[name="d_${d}"]`);if(inp)inp.value=ns[idx]});
+ const c=Cx();DB.escalas[c.id][m]=Object.assign(escalaDe(c,m)||{dias:{}},{rodizio:ns,rodIni:ini,rodTipo:tipo});toast('Mês preenchido. Confira e toque em Salvar escala.')};
+ACT.escalaIA=async()=>{const c=Cx(),m=S.escMes,e=escalaDe(c,m);const b=await idbGet('blobs',e.imagemId);const box=$('#escIA');if(!b||!box)return;
+ try{const lim=IA.limits?await IA.limits():{images:true};if(!lim.images){box.innerHTML='<div class="note warn small">A leitura de imagem não está disponível aqui. Use o rodízio ou preencha os dias.</div>';return}}catch(er){}
+ box.innerHTML='<div class="note small">A IA está lendo a escala…</div>';
+ const nomes=DB.users.filter(u=>u.conselhoId===c.id).map(u=>u.nome);
+ const prompt=`Esta imagem é a escala de plantão de um Conselho Tutelar do mês de ${nomeMes(m)}. Leia quem está de plantão em cada dia. Conselheiros conhecidos: ${nomes.join(', ')||'(não informado)'}. Responda SOMENTE com JSON no formato {"dias":{"${m}-01":"Nome","${m}-02":"Nome"}} com todos os dias do mês que conseguir ler. Se um dia não estiver claro, deixe de fora.`;
+ try{let out;try{out=await IA.json(prompt,{images:[b],modelTier:'default'})}catch(x){const r=await IA(prompt,{images:[b],modelTier:'default'});out=JSON.parse(r.text.replace(/^[^{]*/,'').replace(/[^}]*$/,''))}
+  let n=0;Object.entries(out.dias||{}).forEach(([d,nome])=>{const inp=document.querySelector(`[name="d_${d}"]`);if(inp&&nome){inp.value=String(nome).slice(0,60);n++}});
+  box.innerHTML=`<div class="note small">A IA preencheu ${n} dia(s). Confira cada um e toque em <b>Salvar escala</b>.</div>`}catch(er){box.innerHTML='<div class="note warn small">A IA não conseguiu ler esta foto. Use o rodízio ou preencha os dias.</div>'}};
 
 /* ================= IA com dados protegidos ================= */
 function mapaAnonimo(x){const pares=[];const add=(v,tk)=>{if(v&&String(v).trim().length>2)pares.push([String(v).trim(),tk])};
@@ -881,6 +941,7 @@ const FORM={
  cofre:async f=>{const u=userAt();if(await sha(u.salt+f.s.value)!==u.hash)return toast('Senha incorreta.');const x=casoAtual();logC(x,`ABRIU O COFRE – requisição ${f.num.value} (${f.org.value})`);S.cofreAberto=S.cofreId;salvar();modal('');render()},
  apagar:async f=>{const x=casoAtual();const u2=DB.users.find(z=>z.id===f.u.value);if(!u2||await sha(u2.salt+f.s.value)!==u2.hash)return toast('Senha de quem confirma está incorreta.');
   const a=x.audios.find(z=>z.id===S.apagarId);await idbDel('blobs',a.id);a.apagado={em:agora(),por1:userAt().nome,por2:u2.nome,motivo:f.motivo.value};logC(x,`Apagou áudio (${f.motivo.value}) – confirmado por ${u2.nome}`);salvar();modal('');render();toast('Áudio apagado. O registro foi mantido.')},
+ escala:f=>{const c=Cx(),m=S.escMes;const dias=guardarEscalaForm();DB.escalas[c.id][m]=Object.assign(escalaDe(c,m)||{},{dias,enviadoPor:userAt()?.nome,em:agora()});logG('Salvou a escala de plantão de '+nomeMes(m));salvar();modal('');render();toast('Escala salva. Plantão hoje: '+(plantonista()||'ninguém'),4500)},
  admConselho:f=>{const c=novoConselho({cidade:f.cidade.value.trim(),uf:f.uf.value.trim().toUpperCase(),telefone:f.tel.value.trim()});DB.conselhos.push(c);addExemplos(c);logG('Criou o Conselho de '+c.cidade);salvar();modal('');render();toast('Conselho criado. Agora gere as licenças dos conselheiros.',5000)},
  admLic:f=>{const c=DB.conselhos.find(z=>z.id===S.licConselho);const l={id:uid(),codigo:gerarCodigo(c.cidade),conselhoId:c.id,comprador:f.comp.value.trim(),validade:f.val.value,status:'ativa',demo:false,userId:null,criado:agora()};DB.licencas.push(l);logG(`Gerou licença ${l.codigo} para ${l.comprador}`);salvar();modal(`<h2>Licença gerada</h2><p style="margin:0">Envie este código para <b>${esc(l.comprador)}</b>:</p><p style="font:700 26px Archivo;margin:0">${esc(l.codigo)}</p><p class="small mut" style="margin:0">Válida até ${fData(l.validade)}. Ele usa em "Primeiro acesso".</p><button class="btn pri" data-act="fechar">Pronto</button>`);render()},
  transferir:f=>{const de=S.transfDe,para=f.para.value;let n=0;DB.casos.forEach(x=>{if(x.donoId===de){x.donoId=para;x.log.push({data:agora(),nome:'Administrador',acao:'Caso transferido ao sucessor (fim de mandato)',aparelho:aparelho()});n++}});const u=DB.users.find(z=>z.id===de);u.ativo=false;logG(`Transferiu ${n} caso(s) de ${u.nome}`);salvar();modal('');render();toast(n+' caso(s) transferido(s).')}
@@ -889,6 +950,7 @@ const CHANGE={
  audio:async inp=>{const fl=inp.files[0];if(!fl)return;const x=casoAtual();const quem=$('#audioQuem').value;const id=uid();const h=await shaBlob(fl);await idbPut('blobs',id,fl);
   const cofre=x.origem==='anonima'&&quem==='denunciante';x.audios.push({id,quem,nome:fl.name,tipo:fl.type,tamanho:fl.size,hash:h,data:agora(),cofre,transcricao:''});logC(x,`Anexou áudio de ${quem}${cofre?' (guardado no cofre)':''}`);salvar();render();toast(cofre?'Áudio guardado no cofre do denunciante anônimo.':'Áudio guardado com selo digital.')},
  scan:async inp=>{const x=casoAtual();const de=$('#scanDe').value.trim();for(const fl of inp.files){const id=uid();await idbPut('blobs',id,fl);x.scans.push({id,nome:de||fl.name,tipo:fl.type||'image/jpeg',data:agora()})}logC(x,`Escaneou ${inp.files.length} documento(s)`);salvar();render();toast('Documento(s) guardado(s) na pasta.')},
+ escala:async inp=>{const fl=inp.files[0];if(!fl)return;const c=Cx(),m=S.escMes;const dias=guardarEscalaForm()||{};const id=uid();await idbPut('blobs',id,fl);const ant=escalaDe(c,m);if(ant?.imagemId)await idbDel('blobs',ant.imagemId);DB.escalas[c.id][m]=Object.assign(ant||{},{imagemId:id,imagemTipo:fl.type||'image/jpeg',dias:Object.keys(dias).length?dias:(ant?.dias||{})});logG('Enviou a foto da escala de '+nomeMes(m));salvar();modalEscala();toast('Escala guardada. Agora preencha ou confira os dias.')},
  logo:async inp=>{const fl=inp.files[0];if(!fl)return;Cx().logo=await lerDataURL(fl);salvar();render();toast('Logo do timbrado trocado.')},
  emblema:async inp=>{const fl=inp.files[0];if(!fl)return;Cx().emblema=await lerDataURL(fl);salvar();render();toast('Emblema da capa trocado.')}
 };
@@ -910,6 +972,7 @@ setInterval(()=>{if(S.sess&&Date.now()-S.ultimo>10*60*1000){guardarDoc();logG('B
 (async()=>{idb=await abrirIDB();if(!idb)semDisco=true;
  let d=await idbGet('kv','db');if(!d||!d.v)d=seed();DB=d;
  if(!DB.licencas){DB.licencas=DB.conselhos.filter(c=>c.codigo).map(c=>({id:uid(),codigo:c.codigo,conselhoId:c.id,comprador:'Demonstração (uso livre)',validade:somaDias(hoje(),365),status:'ativa',demo:true,userId:null}));DB.users.forEach(u=>{const l=DB.licencas.find(z=>z.conselhoId===u.conselhoId);if(l&&!u.licencaId)u.licencaId=l.id})}
+ DB.escalas=DB.escalas||{};
  if(!DB.v3){DB.conselhos.forEach(addExemplos);DB.v2=DB.v3=true}
  DB.conselhos.forEach(c=>{if(c.logo==null&&c.codigo==='CURUCA-2026')c.logo=LOGO_DEF;if(c.emblema==null&&c.codigo==='CURUCA-2026')c.emblema=EMB_DEF});
  S.view=DB.admin?'capa':'setup';salvar();render();ligarRecursos()})();
