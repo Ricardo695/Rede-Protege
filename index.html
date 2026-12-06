@@ -694,6 +694,7 @@ function telaConfig(){const c=Cx();return `<div class="row" style="justify-conte
   ${c.emerg.map(e=>`<div class="grid2"><label class="f">${esc(e.nome)} – número geral<input type="tel" name="eg_${e.id}" value="${esc(e.geral)}"></label><label class="f">Número local / mais rápido<input type="tel" name="el_${e.id}" value="${esc(e.local)}"></label></div>`).join('')}
  </div>
  <button class="btn pri">Salvar configurações</button></form>
+ <div class="card stack"><h2>Leitura automática da escala</h2><p class="small" style="margin:0">${DB.cfg?.chaveG?'Ativada neste aparelho com a IA grátis do Google.':'Ainda não ativada neste aparelho. Ela é ativada na primeira vez que você tocar em "Atualizar automático" na escala.'}</p>${DB.cfg?.chaveG?'<button class="btn sm" data-act="removerChaveG" style="align-self:flex-start">Remover a chave do Google</button>':''}</div>
  <div class="card stack"><h2>Sobre os dados</h2><p class="small" style="margin:0">Nesta versão, tudo fica guardado <b>neste aparelho</b> e funciona sem internet. A sincronização automática entre celular e computador entra na próxima etapa, com o servidor. Para testes, use dados fictícios.</p></div>`}
 
 /* ---------- Painel do administrador ---------- */
@@ -813,7 +814,7 @@ function modalEscala(){const c=Cx();const m=S.escMes||mesDe(hoje());const e=esca
   <p class="small mut" style="margin:0">No celular, abre a câmera para fotografar a escala. No computador, abre a pasta para escolher o arquivo.</p>
   <div id="escImg">${e.imagemId?'<p class="small mut" style="margin:0">Carregando a escala…</p>':''}</div>
   <label class="btn pri sm" style="align-self:flex-start">${ic('folder',18,'#fff')} ${e.imagemId?'Trocar a escala':'Tirar foto / escolher arquivo'}<input type="file" accept="image/*,application/pdf" capture="environment" data-change="escala" hidden></label>
-  ${e.imagemId&&IA&&!String(e.imagemTipo).includes('pdf')?'<button class="btn sm" data-act="escalaIA" style="align-self:flex-start">'+ic('shield',18)+' Ler a escala com IA</button><div id="escIA"></div>':''}
+  ${e.imagemId&&!String(e.imagemTipo).includes('pdf')?(S.escPergunta?`<div class="note stack" style="gap:8px"><b>Quer atualizar a escala automático?</b><span class="small">O sistema lê a foto e preenche os dias. Depois é só conferir.</span><div class="row"><button class="btn pri sm" data-act="escalaIA">Sim, atualizar automático</button><button class="btn sm" data-act="escalaManual">Não, vou preencher parte por parte</button></div></div>`:'<button class="btn sm" data-act="escalaIA" style="align-self:flex-start">'+ic('shield',18)+' Atualizar automático (ler a foto)</button>'):''}<div id="escIA"></div>
  </div>
  <div class="card stack" style="padding:14px"><h3>2. Preencher rápido pelo rodízio</h3>
   <p class="small mut" style="margin:0">Coloque os conselheiros na ordem do plantão. O app preenche o mês inteiro, e você corrige o que for diferente.</p>
@@ -836,14 +837,32 @@ ACT.escalaRodizio=()=>{const ns=[0,1,2,3,4].map(i=>$('#rod'+i).value.trim()).fil
  const [y,mm,dd]=ini.split('-').map(Number);const t0=new Date(y,mm-1,dd).getTime();
  diasDoMes(m).forEach(d=>{const [a,b,cc]=d.split('-').map(Number);const dif=Math.round((new Date(a,b-1,cc).getTime()-t0)/86400000);const idx=((Math.floor(dif/tipo)%ns.length)+ns.length)%ns.length;const inp=document.querySelector(`[name="d_${d}"]`);if(inp)inp.value=ns[idx]});
  const c=Cx();DB.escalas[c.id][m]=Object.assign(escalaDe(c,m)||{dias:{}},{rodizio:ns,rodIni:ini,rodTipo:tipo});toast('Mês preenchido. Confira e toque em Salvar escala.')};
-ACT.escalaIA=async()=>{const c=Cx(),m=S.escMes,e=escalaDe(c,m);const b=await idbGet('blobs',e.imagemId);const box=$('#escIA');if(!b||!box)return;
- try{const lim=IA.limits?await IA.limits():{images:true};if(!lim.images){box.innerHTML='<div class="note warn small">A leitura de imagem não está disponível aqui. Use o rodízio ou preencha os dias.</div>';return}}catch(er){}
- box.innerHTML='<div class="note small">A IA está lendo a escala…</div>';
+ACT.escalaManual=()=>{S.escPergunta=false;modalEscala();setTimeout(()=>{const f=document.querySelector('[data-form="escala"] input');f&&f.scrollIntoView({block:'center'})},50)};
+const MODELOS_G=['gemini-flash-latest','gemini-3.8-flash','gemini-3.6-flash'];
+async function lerComGoogle(chave,blob,prompt){const b64=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.readAsDataURL(blob)});
+ let ultimo='';for(const mod of [DB.cfg?.modeloG,...MODELOS_G].filter(Boolean)){const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mod}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':chave},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:blob.type||'image/jpeg',data:b64}}]}],generationConfig:{responseMimeType:'application/json'}})});
+  if(r.status===404){ultimo='modelo';continue}if(!r.ok){const t=await r.text();throw new Error(r.status===400||r.status===403?'chave':t.slice(0,120))}
+  const j=await r.json();DB.cfg.modeloG=mod;const txt=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');return JSON.parse(txt.replace(/^[^{]*/,'').replace(/[^}]*$/,''))}
+ throw new Error(ultimo||'falha')}
+function pedirChaveG(box){box.innerHTML=`<div class="note stack" style="gap:8px"><b>Para atualizar automático no app instalado</b><span class="small">O app usa a IA grátis do Google só para ler a foto da escala (nenhum dado de caso é enviado). Faça uma vez:</span>
+ <ol class="small" style="margin:0;padding-left:18px"><li>Abra <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> e entre com sua conta Google.</li><li>Clique em <b>Criar chave de API</b> e copie a chave.</li><li>Cole aqui e salve.</li></ol>
+ <input type="text" id="chaveG" placeholder="Cole a chave do Google aqui" aria-label="Chave do Google" autocomplete="off"><div class="row"><button class="btn pri sm" data-act="salvarChaveG">Salvar e ler a escala</button><button class="btn sm" data-act="escalaManual">Prefiro preencher parte por parte</button></div></div>`}
+ACT.removerChaveG=()=>{DB.cfg.chaveG='';salvar();render();toast('Chave removida.')};
+ACT.salvarChaveG=()=>{const v=($('#chaveG')?.value||'').trim();if(v.length<20)return toast('Cole a chave completa do Google.');DB.cfg=DB.cfg||{};DB.cfg.chaveG=v;logG('Configurou a leitura automática da escala');salvar();ACT.escalaIA()};
+ACT.escalaIA=async()=>{const c=Cx(),m=S.escMes,e=escalaDe(c,m);const b=await idbGet('blobs',e?.imagemId);const box=$('#escIA');if(!b||!box)return;
+ DB.cfg=DB.cfg||{};const usarClaude=!!IA;if(!usarClaude&&!DB.cfg.chaveG){pedirChaveG(box);return}
+ box.innerHTML='<div class="note small">Lendo a escala… pode levar alguns segundos.</div>';
  const nomes=DB.users.filter(u=>u.conselhoId===c.id).map(u=>u.nome);
- const prompt=`Esta imagem é a escala de plantão de um Conselho Tutelar do mês de ${nomeMes(m)}. Leia quem está de plantão em cada dia. Conselheiros conhecidos: ${nomes.join(', ')||'(não informado)'}. Responda SOMENTE com JSON no formato {"dias":{"${m}-01":"Nome","${m}-02":"Nome"}} com todos os dias do mês que conseguir ler. Se um dia não estiver claro, deixe de fora.`;
- try{let out;try{out=await IA.json(prompt,{images:[b],modelTier:'default'})}catch(x){const r=await IA(prompt,{images:[b],modelTier:'default'});out=JSON.parse(r.text.replace(/^[^{]*/,'').replace(/[^}]*$/,''))}
-  let n=0;Object.entries(out.dias||{}).forEach(([d,nome])=>{const inp=document.querySelector(`[name="d_${d}"]`);if(inp&&nome){inp.value=String(nome).slice(0,60);n++}});
-  box.innerHTML=`<div class="note small">A IA preencheu ${n} dia(s). Confira cada um e toque em <b>Salvar escala</b>.</div>`}catch(er){box.innerHTML='<div class="note warn small">A IA não conseguiu ler esta foto. Use o rodízio ou preencha os dias.</div>'}};
+ const prompt=`Esta imagem é a escala de plantão de um Conselho Tutelar do mês de ${nomeMes(m)}. Leia quem está de plantão em cada dia do mês. Se houver mais de um nome no mesmo dia, junte com " / ". Conselheiros conhecidos: ${nomes.join(', ')||'(não informado)'}. Responda SOMENTE com JSON no formato {"dias":{"${m}-01":"Nome","${m}-02":"Nome"}} com todos os dias que conseguir ler. Se um dia não estiver claro, deixe de fora.`;
+ try{let out;
+  if(usarClaude){try{out=await IA.json(prompt,{images:[b],modelTier:'default'})}catch(x){const r=await IA(prompt,{images:[b],modelTier:'default'});out=JSON.parse(r.text.replace(/^[^{]*/,'').replace(/[^}]*$/,''))}}
+  else out=await lerComGoogle(DB.cfg.chaveG,b,prompt);
+  S.escPergunta=false;const dias=guardarEscalaForm()||{};let n=0;Object.entries(out.dias||{}).forEach(([d,nome])=>{if(d.startsWith(m)&&nome){dias[d]=String(nome).slice(0,80);n++}});
+  DB.escalas[c.id][m]=Object.assign(e,{dias});salvar();modalEscala();
+  const nb=$('#escIA');if(nb)nb.innerHTML=`<div class="note small">Pronto: ${n} dia(s) preenchido(s). Confira a lista abaixo e toque em <b>Salvar escala</b>.</div>`;
+ }catch(er){const msg=String(er.message||'');
+  if(msg==='chave'){DB.cfg.chaveG='';salvar();pedirChaveG(box);toast('A chave do Google não funcionou. Confira e cole de novo.',5000)}
+  else box.innerHTML=`<div class="note warn small">Não consegui ler esta foto agora${navigator.onLine?'':' (sem internet)'}. Tente uma foto mais nítida e de frente, ou <button class="btn sm" data-act="escalaManual">preencha parte por parte</button>.</div>`}};
 
 /* ================= IA com dados protegidos ================= */
 function mapaAnonimo(x){const pares=[];const add=(v,tk)=>{if(v&&String(v).trim().length>2)pares.push([String(v).trim(),tk])};
@@ -950,7 +969,7 @@ const CHANGE={
  audio:async inp=>{const fl=inp.files[0];if(!fl)return;const x=casoAtual();const quem=$('#audioQuem').value;const id=uid();const h=await shaBlob(fl);await idbPut('blobs',id,fl);
   const cofre=x.origem==='anonima'&&quem==='denunciante';x.audios.push({id,quem,nome:fl.name,tipo:fl.type,tamanho:fl.size,hash:h,data:agora(),cofre,transcricao:''});logC(x,`Anexou áudio de ${quem}${cofre?' (guardado no cofre)':''}`);salvar();render();toast(cofre?'Áudio guardado no cofre do denunciante anônimo.':'Áudio guardado com selo digital.')},
  scan:async inp=>{const x=casoAtual();const de=$('#scanDe').value.trim();for(const fl of inp.files){const id=uid();await idbPut('blobs',id,fl);x.scans.push({id,nome:de||fl.name,tipo:fl.type||'image/jpeg',data:agora()})}logC(x,`Escaneou ${inp.files.length} documento(s)`);salvar();render();toast('Documento(s) guardado(s) na pasta.')},
- escala:async inp=>{const fl=inp.files[0];if(!fl)return;const c=Cx(),m=S.escMes;const dias=guardarEscalaForm()||{};const id=uid();await idbPut('blobs',id,fl);const ant=escalaDe(c,m);if(ant?.imagemId)await idbDel('blobs',ant.imagemId);DB.escalas[c.id][m]=Object.assign(ant||{},{imagemId:id,imagemTipo:fl.type||'image/jpeg',dias:Object.keys(dias).length?dias:(ant?.dias||{})});logG('Enviou a foto da escala de '+nomeMes(m));salvar();modalEscala();toast('Escala guardada. Agora preencha ou confira os dias.')},
+ escala:async inp=>{const fl=inp.files[0];if(!fl)return;const c=Cx(),m=S.escMes;const dias=guardarEscalaForm()||{};const id=uid();await idbPut('blobs',id,fl);const ant=escalaDe(c,m);if(ant?.imagemId)await idbDel('blobs',ant.imagemId);DB.escalas[c.id][m]=Object.assign(ant||{},{imagemId:id,imagemTipo:fl.type||'image/jpeg',dias:Object.keys(dias).length?dias:(ant?.dias||{})});logG('Enviou a foto da escala de '+nomeMes(m));salvar();S.escPergunta=!String(fl.type).includes('pdf');modalEscala();toast('Escala guardada.')},
  logo:async inp=>{const fl=inp.files[0];if(!fl)return;Cx().logo=await lerDataURL(fl);salvar();render();toast('Logo do timbrado trocado.')},
  emblema:async inp=>{const fl=inp.files[0];if(!fl)return;Cx().emblema=await lerDataURL(fl);salvar();render();toast('Emblema da capa trocado.')}
 };
@@ -972,7 +991,7 @@ setInterval(()=>{if(S.sess&&Date.now()-S.ultimo>10*60*1000){guardarDoc();logG('B
 (async()=>{idb=await abrirIDB();if(!idb)semDisco=true;
  let d=await idbGet('kv','db');if(!d||!d.v)d=seed();DB=d;
  if(!DB.licencas){DB.licencas=DB.conselhos.filter(c=>c.codigo).map(c=>({id:uid(),codigo:c.codigo,conselhoId:c.id,comprador:'Demonstração (uso livre)',validade:somaDias(hoje(),365),status:'ativa',demo:true,userId:null}));DB.users.forEach(u=>{const l=DB.licencas.find(z=>z.conselhoId===u.conselhoId);if(l&&!u.licencaId)u.licencaId=l.id})}
- DB.escalas=DB.escalas||{};
+ DB.escalas=DB.escalas||{};DB.cfg=DB.cfg||{};
  if(!DB.v3){DB.conselhos.forEach(addExemplos);DB.v2=DB.v3=true}
  DB.conselhos.forEach(c=>{if(c.logo==null&&c.codigo==='CURUCA-2026')c.logo=LOGO_DEF;if(c.emblema==null&&c.codigo==='CURUCA-2026')c.emblema=EMB_DEF});
  S.view=DB.admin?'capa':'setup';salvar();render();ligarRecursos()})();
