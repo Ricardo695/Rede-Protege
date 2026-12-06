@@ -1,5 +1,5 @@
 // Rede Protege - funciona sem internet depois de instalado
-const VERSAO = 'rede-protege-v1.5';
+const VERSAO = 'rede-protege-v1.6';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
@@ -13,7 +13,7 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return;
   // Rede primeiro (pega atualizações); sem internet, usa a cópia guardada
   e.respondWith(
-    fetch(e.request).then(r => {
+    fetch(e.request, { cache: 'no-store' }).then(r => {
       const copia = r.clone();
       caches.open(VERSAO).then(c => c.put(e.request, copia));
       return r;

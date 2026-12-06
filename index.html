@@ -315,7 +315,7 @@ function seed(){
 let promptInstalar=null,podeInstalar=false;const ehIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;podeInstalar=true;if(S.view==='capa')render()});
 window.addEventListener('appinstalled',()=>{podeInstalar=false;promptInstalar=null;toast('Aplicativo instalado. Procure o ícone Rede Protege.');if(S.view==='capa')render()});
-if((location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+if((location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker' in navigator){try{let recarregou=false;navigator.serviceWorker.register('sw.js').then(r=>{r.update().catch(()=>{});setInterval(()=>r.update().catch(()=>{}),30*60*1000)}).catch(()=>{});if(navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(recarregou)return;recarregou=true;guardarDoc&&S.view==='doc'&&guardarDoc();location.reload()})}catch(e){}}
 /* ================= Recursos do Claude (opcionais) ================= */
 let IA=null, DITA=null, DL=null;
 function ligarRecursos(){
