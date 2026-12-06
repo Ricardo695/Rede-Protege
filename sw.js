@@ -1,5 +1,5 @@
 // Rede Protege - funciona sem internet depois de instalado
-const VERSAO = 'rede-protege-v1.7';
+const VERSAO = 'rede-protege-v1.8';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
