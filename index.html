@@ -943,7 +943,9 @@ const nomeMes=m=>{const [y,mm]=m.split('-').map(Number);return MESES[mm-1]+' de 
 const diasDoMes=m=>{const [y,mm]=m.split('-').map(Number);const n=new Date(y,mm,0).getDate();return Array.from({length:n},(_,i)=>`${m}-${pad(i+1)}`)};
 const somaMes=(m,k)=>{const [y,mm]=m.split('-').map(Number);const d=new Date(y,mm-1+k,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`};
 function escalaDe(c,m){DB.escalas=DB.escalas||{};DB.escalas[c.id]=DB.escalas[c.id]||{};return DB.escalas[c.id][m]}
-function diaObj(v){if(!v)return {cel:'',outros:[]};if(typeof v==='object')return {cel:v.cel||'',outros:(v.outros||[]).filter(Boolean)};return parseDia(String(v),listaConselheiros(Cx()))}
+function diaObj(v){let x;if(!v)return {cel:'',outros:[]};if(typeof v==='object')x={cel:v.cel||'',outros:(v.outros||[]).filter(Boolean)};else x=parseDia(String(v),listaConselheiros(Cx()));
+ // dia com uma pessoa só (ou sem a marca CEL): a primeira pessoa do dia fica com o celular
+ if(!x.cel&&x.outros?.length)x={cel:x.outros[0],outros:x.outros.slice(1)};return x}
 function plantonista(dia=hoje()){const c=Cx();const e=escalaDe(c,mesDe(dia));return diaObj(e?.dias?.[dia]).cel}
 function botaoPlantao(){const p=plantonista();const temEsc=!!escalaDe(Cx(),mesDe(hoje()));
  return `<button class="plantao ${p?'ok':''}" data-act="escala" aria-label="Escala de plantão">${ic('tel',20)}<span><small>${p?'Plantão hoje · celular':temEsc?'Plantão hoje':'Escala de '+MESES[new Date().getMonth()]}</small><b>${p?esc(p):temEsc?'ninguém na escala':'Enviar escala'}</b></span></button>`}
@@ -1121,7 +1123,7 @@ ACT.escalaIA=async()=>{const c=Cx(),m=S.escMes,e=escalaDe(c,m);const b=await idb
   else out=await lerComGoogle(DB.cfg.chaveG,b2,prompt);clearInterval(tick);
   S.escPergunta=false;const sug=(out.conselheiros||[]).map(x=>String(x).trim()).filter(Boolean);e.sugeridos=sug;const lista=listaConselheiros(c).length?listaConselheiros(c):sug;const dias={};let n=0;
   Object.entries(out.dias||{}).forEach(([d,v])=>{if(!d.startsWith(m)||!v)return;let x=typeof v==='object'?{cel:String(v.cel||''),outros:(v.outros||[]).map(String)}:parseDia(String(v),lista);
-   if(lista.length){x={cel:casarNome(x.cel,lista)||x.cel,outros:x.outros.map(o=>casarNome(o,lista)||o)}}x.outros=[...new Set(x.outros)].filter(o=>o&&o!==x.cel);if(x.cel||x.outros.length){dias[d]=x;n++}});
+   if(lista.length){x={cel:casarNome(x.cel,lista)||x.cel,outros:x.outros.map(o=>casarNome(o,lista)||o)}}x.outros=[...new Set(x.outros)].filter(o=>o&&o!==x.cel);if(!x.cel&&x.outros.length){x.cel=x.outros.shift()}if(x.cel||x.outros.length){dias[d]=x;n++}});
   DB.escalas[c.id][m]=Object.assign(e,{dias,rascunhoDias:null,pendenteOriginal:true});registrarEsc(e,'Leitura automática da foto ('+n+' dias)');salvar();modalEscala();
   const nb=$('#escIA');if(nb)nb.innerHTML=`<div class="note small">Pronto: ${n} dia(s) preenchido(s). Confira a lista abaixo e toque em <b>Salvar escala</b>.</div>`;
  }catch(er){clearInterval(tick);const msg=String(er.message||'');
