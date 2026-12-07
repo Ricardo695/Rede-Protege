@@ -754,6 +754,7 @@ function telaConfig(){const c=Cx();return `<div class="row" style="justify-conte
 /* ---------- Painel do administrador ---------- */
 function telaAdmin(){return `<h1>Painel do administrador</h1>
  <div class="note">${ic('shield',16)} Cada conselheiro compra a própria licença. Os casos ficam no Conselho e passam ao sucessor no fim do mandato. <b>O conteúdo dos casos não aparece aqui</b> (sigilo do ECA e LGPD).</div>
+ ${cardCopia()}
  <div class="row"><button class="btn pri sm" data-act="admNovoConselho">${ic('plus',18,'#fff')} Novo Conselho (cidade)</button><button class="btn sm" data-act="admAcessos">Registro de acessos</button><button class="btn sm" data-act="admECA">Base do ECA</button></div>
  ${DB.conselhos.map(c=>{const us=DB.users.filter(u=>u.conselhoId===c.id);const nc=DB.casos.filter(x=>x.conselhoId===c.id).length;const ls=DB.licencas.filter(l=>l.conselhoId===c.id);
   return `<div class="card stack"><div class="row" style="justify-content:space-between"><div><h2>${esc(c.nome)} – ${esc(c.cidade)}/${esc(c.uf)}</h2><p class="small mut" style="margin:4px 0 0">${nc} caso(s) · ${us.length} conselheiro(s) · ${ls.filter(l=>l.status==='ativa'&&l.validade>=hoje()).length} licença(s) em dia</p></div>
@@ -787,6 +788,10 @@ const ACT={
  abrirCaso:t=>{S.casoId=t.dataset.id;S.tab=t.dataset.tab||'resumo';S.cofreAberto=null;const x=casoAtual();if(x){logC(x,'Abriu a pasta do caso');salvar()}go('caso')},
  tab:t=>{S.tab=t.dataset.v;render();guardarLugar();salvar()},
  voltarCaso:()=>{S.view='caso';S.tab='docs';render()},
+ copiaFazer:()=>modalCopiaFazer(),
+ copiaGerar:()=>gerarCopia(),
+ copiaRestaurar:()=>modalCopiaRestaurar(),
+ copiaAplicar:()=>aplicarCopia(),
  etapaVoltar:t=>{const i=Number(t.dataset.i);if(i<0)return go('inicio');if(i===0)return go('casos');S.tab=ETAPAS[i-1][0];render();window.scrollTo(0,0);guardarLugar();salvar()},
  etapaAvancar:t=>{const i=Number(t.dataset.i);if(i<0){const f=document.querySelector('[data-form="novo"]');if(f)f.requestSubmit?f.requestSubmit():f.querySelector('button.pri:last-of-type')?.click();return}if(ETAPAS[i+1]){S.tab=ETAPAS[i+1][0];render();window.scrollTo(0,0);guardarLugar();salvar()}},
  docAssinar:()=>assinarDoc(),
@@ -1413,6 +1418,46 @@ function navEtapas(i){const N=ETAPAS.length;const pos=i<0?1:i+1;const ant=i<0?nu
   <div style="text-align:center;flex:1;min-width:180px"><b>Etapa ${pos} de ${N}: ${esc(atual)}</b><br><span class="small mut">${i<0?'Ao avançar, o caso é salvo e abre a pasta do caso.':prox?'Próxima: '+esc(prox[1]):'Última etapa.'}</span></div>
   <button class="btn pri sm" data-act="etapaAvancar" data-i="${i}" ${!prox?'disabled':''}>Avançar <span style="display:inline-block;transform:rotate(180deg)">${ic('back',18,'#fff')}</span></button></div>
   ${i<0?`<details style="margin-top:6px"><summary class="small" style="cursor:pointer">Ver as etapas que vêm depois de salvar</summary><ol class="small" style="margin:6px 0 0;padding-left:20px">${ETAPAS.slice(1).map(([k,t])=>`<li><b>${esc(t)}:</b> ${esc(ETAPA_DESC[k])}</li>`).join('')}<li><b>Voltar à primeira página:</b> em qualquer etapa, o botão Voltar ou "Voltar à primeira página" leva aos dados do atendimento (Cadastros).</li></ol></details>`:''}</div>`}
+
+
+/* ================= Cópia de segurança (criptografada) ================= */
+function idbTodos(st){return new Promise(ok=>{const out={};if(!idb){Object.assign(out,st==='blobs'?memBlobs:{});return ok(out)}try{const q=idb.transaction(st).objectStore(st).openCursor();q.onsuccess=()=>{const c=q.result;if(c){out[c.key]=c.value;c.continue()}else ok(out)};q.onerror=()=>ok(out)}catch(e){ok(out)}})}
+const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const deb64=t=>{const s=atob(t);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+async function chaveCopia(senha,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(senha),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+function cardCopia(){const u=DB.ultimaCopia;const dias=u?Math.floor((Date.now()-Date.parse(u))/86400000):null;const alerta=dias===null||dias>=7;
+ return `<div class="card stack" style="border:2px solid ${alerta?'#c62828':'#2e7d32'}"><h2>Cópia de segurança dos casos</h2>
+  <p class="small" style="margin:0">${u?`Última cópia: <b>${fData(u)}</b> (${dias===0?'hoje':dias===1?'ontem':'há '+dias+' dias'}).`:'<b>Nenhuma cópia feita ainda.</b>'} ${alerta?'<b style="color:#c62828">Faça uma cópia agora.</b>':''}</p>
+  <p class="small mut" style="margin:0">A cópia guarda tudo deste aparelho (casos, áudios, documentos escaneados, escalas, rede e acessos) num arquivo <b>protegido por senha</b>. Guarde o arquivo num pendrive ou no Google Drive. Sem a senha, ninguém abre, nem você: anote a senha num lugar seguro. Recomendo fazer toda semana e sempre antes de trocar de computador. É este mesmo arquivo que vai levar os casos para o servidor, quando ele estiver pronto.</p>
+  <div class="row"><button class="btn pri sm" data-act="copiaFazer">Fazer cópia de segurança</button><button class="btn sm" data-act="copiaRestaurar">Restaurar uma cópia</button></div></div>`}
+function modalCopiaFazer(){modal(`<h2>Fazer cópia de segurança</h2><p class="small mut" style="margin:0">Crie uma senha para proteger o arquivo (mínimo 6 caracteres). Ela será pedida para restaurar.</p>
+ <label class="f">Senha da cópia<input type="password" id="cpS1" autocomplete="new-password"></label><label class="f">Repita a senha<input type="password" id="cpS2" autocomplete="new-password"></label>
+ <div id="cpRes" class="small"></div><div class="row" style="justify-content:flex-end"><button class="btn sm" data-act="fechar">Cancelar</button><button class="btn pri sm" data-act="copiaGerar">Gerar o arquivo</button></div>`)}
+async function gerarCopia(){const s1=$('#cpS1').value,s2=$('#cpS2').value;if(s1.length<6)return toast('A senha precisa ter pelo menos 6 caracteres.');if(s1!==s2)return toast('As senhas não são iguais.');
+ const res=$('#cpRes');res.textContent='Preparando a cópia… pode levar alguns segundos.';
+ try{const blobs=await idbTodos('blobs');const bl={};let n=0;for(const [k,v] of Object.entries(blobs)){if(v instanceof Blob){bl[k]={t:v.type,d:b64(await v.arrayBuffer())};n++}else bl[k]={raw:v}}
+  const agoraIso=new Date().toISOString();DB.ultimaCopia=agoraIso;
+  const dados=new TextEncoder().encode(JSON.stringify({db:JSON.parse(JSON.stringify(DB)),blobs:bl}));
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const k=await chaveCopia(s1,salt);
+  const enc=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,dados);
+  const arq={app:'RedeProtege',formato:1,criado:agoraIso,casos:DB.casos.length,arquivos:n,salt:b64(salt),iv:b64(iv),dados:b64(enc)};
+  const d=new Date();const nome=`RedeProtege-copia-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}-${pad(d.getHours())}h${pad(d.getMinutes())}.rpcopia`;
+  const blob=new Blob([JSON.stringify(arq)],{type:'application/octet-stream'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  logG(`Fez cópia de segurança (${DB.casos.length} caso(s), ${n} arquivo(s))`,'Administrador');salvar();
+  res.innerHTML=`<div class="note" style="margin:0;border:2px solid #2e7d32"><b>Cópia pronta:</b> ${esc(nome)} (${(blob.size/1048576).toFixed(1)} MB) foi baixada para a pasta de Downloads. Copie para um pendrive ou para o Google Drive.</div>`;render()}
+ catch(e){console.error(e);res.textContent='Não foi possível fazer a cópia: '+e.message}}
+function modalCopiaRestaurar(){modal(`<h2>Restaurar uma cópia</h2><div class="note" style="margin:0;background:#fff8e1"><b>Atenção:</b> restaurar troca <b>todos</b> os dados deste aparelho pelos da cópia. O que foi feito depois da cópia se perde. Se tiver dúvida, faça primeiro uma cópia do que está aqui agora.</div>
+ <label class="f">Arquivo da cópia (.rpcopia)<input type="file" id="cpArq" accept=".rpcopia,application/octet-stream,application/json"></label>
+ <label class="f">Senha da cópia<input type="password" id="cpSen"></label><label class="f">Para confirmar, escreva RESTAURAR<input type="text" id="cpConf"></label>
+ <div id="cpRes" class="small"></div><div class="row" style="justify-content:flex-end"><button class="btn sm" data-act="fechar">Cancelar</button><button class="btn pri sm" data-act="copiaAplicar">Restaurar</button></div>`)}
+async function aplicarCopia(){const f=$('#cpArq').files[0];const sen=$('#cpSen').value;const res=$('#cpRes');if(!f)return toast('Escolha o arquivo da cópia.');if(($('#cpConf').value||'').trim().toUpperCase()!=='RESTAURAR')return toast('Escreva RESTAURAR para confirmar.');
+ res.textContent='Abrindo a cópia…';let arq;try{arq=JSON.parse(await f.text())}catch(e){res.textContent='Este arquivo não é uma cópia do Rede Protege.';return}
+ if(arq.app!=='RedeProtege'||!arq.dados){res.textContent='Este arquivo não é uma cópia do Rede Protege.';return}
+ let obj;try{const k=await chaveCopia(sen,deb64(arq.salt));const dec=await crypto.subtle.decrypt({name:'AES-GCM',iv:deb64(arq.iv)},k,deb64(arq.dados));obj=JSON.parse(new TextDecoder().decode(dec))}catch(e){res.textContent='Senha errada ou arquivo danificado.';return}
+ if(!obj?.db?.conselhos){res.textContent='A cópia está incompleta.';return}
+ res.textContent='Restaurando…';for(const [k,v] of Object.entries(obj.blobs||{})){await idbPut('blobs',k,v.d?new Blob([deb64(v.d)],{type:v.t}):v.raw)}
+ DB=obj.db;(DB.acessos=DB.acessos||[]).unshift({data:agora(),nome:'Administrador',acao:`Restaurou a cópia de ${fData(arq.criado)}`,aparelho:aparelho()});
+ await idbPut('kv','db',JSON.parse(JSON.stringify(DB)));res.textContent='Cópia restaurada. O app vai recarregar.';setTimeout(()=>location.reload(),1200)}
 
 /* ================= Formulários ================= */
 function lerNovo(){const f=document.querySelector('[data-form="novo"]');if(!f)return S.novo||{};const o={};new FormData(f).forEach((v,k)=>{if(k==='tipos'){(o.tipos=o.tipos||[]).push(v)}else o[k]=v});return o}
