@@ -337,7 +337,7 @@ function render(){
  if(VOZ.on&&(S.view!==VOZ.view||(S.view==='caso'&&(S.tab!==VOZ.tab||S.casoId!==VOZ.casoId))))vozParar();
  const v=S.view; let h='';
  if(v==='setup')h=telaSetup();else if(v==='capa')h=telaCapa();else if(v==='login')h=telaLogin();else if(v==='ativar')h=telaAtivar();else if(v==='adminLogin')h=telaAdminLogin();
- else if(v==='admin'){if(S.sess?.tipo!=='admin'){S.view='adminLogin';return render()}h=moldura(telaAdmin(),'admin')}
+ else if(v==='admin'){if(S.sess?.tipo!=='admin'){S.view='adminLogin';return render()}h=moldura(telaAdmin(),'admin');setTimeout(async()=>{const el=$('#espacoInfo');if(!el)return;const e=await espacoArquivos();el.innerHTML=`Áudios, fotos e documentos guardados: <b>${e.n}</b> arquivo(s), <b>${(e.b/1048576).toFixed(1)} MB</b>. Os textos dos casos ocupam muito pouco.`},50)}
  else{ if(!S.sess){S.view='capa';return render()} if(S.sess.tipo==='admin'){S.view='admin';return render()}
   const map={inicio:telaInicio,casos:telaCasos,novo:telaNovo,caso:telaCaso,rede:telaRede,relatorios:telaRelatorios,config:telaConfig,doc:telaDoc};
   h=moldura(bannerAlertas(false)+convitesCompart()+(map[v]||telaInicio)(),v);
@@ -1206,7 +1206,7 @@ async function vozIniciar(alvo){if(VOZ.on)return;VOZ.alvo=alvo;VOZ.view=S.view;V
  try{VOZ.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}
  catch(e){toast('O microfone não foi liberado. Permita o microfone (no cadeado ao lado do endereço, ou nas permissões do aplicativo) e toque de novo.',7000);return}
  VOZ.mr=null;try{const tipos=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'];const mt=window.MediaRecorder&&tipos.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));
-  VOZ.mr=mt?new MediaRecorder(VOZ.stream,{mimeType:mt}):new MediaRecorder(VOZ.stream);VOZ.mr.ondataavailable=ev=>{if(ev.data&&ev.data.size)VOZ.chunks.push(ev.data)};VOZ.mr.onstop=vozGuardar;VOZ.mr.start(1000)}catch(e){VOZ.mr=null}
+  try{VOZ.mr=new MediaRecorder(VOZ.stream,Object.assign({audioBitsPerSecond:24000},mt?{mimeType:mt}:{}))}catch(e2){VOZ.mr=mt?new MediaRecorder(VOZ.stream,{mimeType:mt}):new MediaRecorder(VOZ.stream)}VOZ.mr.ondataavailable=ev=>{if(ev.data&&ev.data.size)VOZ.chunks.push(ev.data)};VOZ.mr.onstop=vozGuardar;VOZ.mr.start(1000)}catch(e){VOZ.mr=null}
  VOZ.on=true;VOZ.inicio=Date.now();
  if(!navigator.onLine)vozMsg('Gravando sem internet. O áudio fica guardado; o texto você digita depois, ouvindo a gravação na pasta do caso.');
  else if(SR){vozMsg('Gravando e transformando em texto… Fale perto do microfone. Confira e corrija o texto depois.');vozSR()}
@@ -1420,6 +1420,15 @@ function navEtapas(i){const N=ETAPAS.length;const pos=i<0?1:i+1;const ant=i<0?nu
   ${i<0?`<details style="margin-top:6px"><summary class="small" style="cursor:pointer">Ver as etapas que vêm depois de salvar</summary><ol class="small" style="margin:6px 0 0;padding-left:20px">${ETAPAS.slice(1).map(([k,t])=>`<li><b>${esc(t)}:</b> ${esc(ETAPA_DESC[k])}</li>`).join('')}<li><b>Voltar à primeira página:</b> em qualquer etapa, o botão Voltar ou "Voltar à primeira página" leva aos dados do atendimento (Cadastros).</li></ol></details>`:''}</div>`}
 
 
+
+/* ---------- Compactar fotos de documentos (mantém a leitura, ocupa bem menos) ---------- */
+async function compactarImagem(f){try{if(!f||!/^image\/(jpeg|png|webp|heic|heif)/i.test(f.type||''))return f;if(f.size<350*1024)return f;
+ const url=URL.createObjectURL(f);const im=new Image();await new Promise((ok,er)=>{im.onload=ok;im.onerror=er;im.src=url});
+ const k=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight));const cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);
+ const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
+ const b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.72));return b&&b.size<f.size?b:f}catch(e){return f}}
+async function espacoArquivos(){const t=await idbTodos('blobs');let n=0,b=0;for(const v of Object.values(t)){if(v instanceof Blob){n++;b+=v.size}}return {n,b}}
+
 /* ================= Cópia de segurança (criptografada) ================= */
 function idbTodos(st){return new Promise(ok=>{const out={};if(!idb){Object.assign(out,st==='blobs'?memBlobs:{});return ok(out)}try{const q=idb.transaction(st).objectStore(st).openCursor();q.onsuccess=()=>{const c=q.result;if(c){out[c.key]=c.value;c.continue()}else ok(out)};q.onerror=()=>ok(out)}catch(e){ok(out)}})}
 const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
@@ -1429,6 +1438,7 @@ function cardCopia(){const u=DB.ultimaCopia;const dias=u?Math.floor((Date.now()-
  return `<div class="card stack" style="border:2px solid ${alerta?'#c62828':'#2e7d32'}"><h2>Cópia de segurança dos casos</h2>
   <p class="small" style="margin:0">${u?`Última cópia: <b>${fData(u)}</b> (${dias===0?'hoje':dias===1?'ontem':'há '+dias+' dias'}).`:'<b>Nenhuma cópia feita ainda.</b>'} ${alerta?'<b style="color:#c62828">Faça uma cópia agora.</b>':''}</p>
   <p class="small mut" style="margin:0">A cópia guarda tudo deste aparelho (casos, áudios, documentos escaneados, escalas, rede e acessos) num arquivo <b>protegido por senha</b>. Guarde o arquivo num pendrive ou no Google Drive. Sem a senha, ninguém abre, nem você: anote a senha num lugar seguro. Recomendo fazer toda semana e sempre antes de trocar de computador. É este mesmo arquivo que vai levar os casos para o servidor, quando ele estiver pronto.</p>
+  <p class="small" id="espacoInfo" style="margin:0"></p>
   <div class="row"><button class="btn pri sm" data-act="copiaFazer">Fazer cópia de segurança</button><button class="btn sm" data-act="copiaRestaurar">Restaurar uma cópia</button></div></div>`}
 function modalCopiaFazer(){modal(`<h2>Fazer cópia de segurança</h2><p class="small mut" style="margin:0">Crie uma senha para proteger o arquivo (mínimo 6 caracteres). Ela será pedida para restaurar.</p>
  <label class="f">Senha da cópia<input type="password" id="cpS1" autocomplete="new-password"></label><label class="f">Repita a senha<input type="password" id="cpS2" autocomplete="new-password"></label>
@@ -1518,7 +1528,7 @@ const FORM={
 const CHANGE={
  audio:async inp=>{const fl=inp.files[0];if(!fl)return;const x=casoAtual();const quem=$('#audioQuem').value;const id=uid();const h=await shaBlob(fl);await idbPut('blobs',id,fl);
   const cofre=x.tipoAt!=='pedido'&&quem==='denunciante';x.audios.push({id,quem,nome:fl.name,tipo:fl.type,tamanho:fl.size,hash:h,data:agora(),cofre,transcricao:''});logC(x,`Anexou áudio de ${quem}${cofre?' (guardado no cofre)':''}`);salvar();render();toast(cofre?'Áudio do denunciante guardado no cofre.':'Áudio guardado com selo digital.')},
- scan:async inp=>{const x=casoAtual();const de=$('#scanDe').value.trim();for(const fl of inp.files){const id=uid();await idbPut('blobs',id,fl);x.scans.push({id,nome:de||fl.name,tipo:fl.type||'image/jpeg',data:agora()})}logC(x,`Escaneou ${inp.files.length} documento(s)`);salvar();render();toast('Documento(s) guardado(s) na pasta.')},
+ scan:async inp=>{const x=casoAtual();const de=$('#scanDe').value.trim();for(const fl0 of inp.files){const fl=await compactarImagem(fl0);const id=uid();await idbPut('blobs',id,fl);x.scans.push({id,nome:de||fl0.name,tipo:fl.type||'image/jpeg',data:agora(),tamanho:fl.size})}logC(x,`Escaneou ${inp.files.length} documento(s)`);salvar();render();toast('Documento(s) guardado(s) na pasta.')},
  escala:async inp=>{const fl=inp.files[0];if(!fl)return;const c=Cx(),m=S.escMes;const dias=guardarEscalaForm();const ant=escalaDe(c,m);const e=ant||(DB.escalas[c.id][m]={dias:{}});
   if(e.imagemId){e.versoes=e.versoes||[];e.versoes.push({imagemId:e.imagemId,fotoOriginalId:e.fotoOriginalId,imagemTipo:e.imagemTipo,original:e.original,dias:e.dias,trocas:e.trocas,guardadoEm:agora()})}
   const origId=uid();await idbPut('blobs',origId,fl);e.fotoOriginalId=origId;e.imagemId=origId;e.imagemTipo=fl.type||'image/jpeg';e.cantos=null;e.pendenteOriginal=true;
