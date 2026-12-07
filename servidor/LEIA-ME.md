@@ -8,5 +8,6 @@
 Scripts já aplicados no banco (em ordem):
 1. 01_estrutura.sql – tabelas, regras de segurança (RLS), funções, arquivos, tempo real
 2. 02_arquivos_conselho.sql – fotos da escala
+3. 03_senha_provisoria.sql – senha provisória e bloqueio pelo administrador (sem recuperação por e-mail)
 
 O app só usa o servidor quando o administrador liga em: Painel do administrador → Servidor (nuvem).
