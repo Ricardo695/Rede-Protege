@@ -258,6 +258,7 @@ const ICO={
  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
  mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/>',
  back:'<path d="M15 18l-6-6 6-6"/>',
+ check:'<path d="M20 6L9 17l-5-5"/>',
  lupa:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/>',
  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'
 };
@@ -332,6 +333,7 @@ function ligarRecursos(){
 
 /* ================= Telas ================= */
 function render(){
+ if(VOZ.on&&S.view!=='novo')vozParar();
  const v=S.view; let h='';
  if(v==='setup')h=telaSetup();else if(v==='capa')h=telaCapa();else if(v==='login')h=telaLogin();else if(v==='ativar')h=telaAtivar();else if(v==='adminLogin')h=telaAdminLogin();
  else if(v==='admin'){if(S.sess?.tipo!=='admin'){S.view='adminLogin';return render()}h=moldura(telaAdmin(),'admin')}
@@ -465,8 +467,7 @@ function telaNovo(){const n=S.novo||(S.novo={origem:'presencial'});const anon=n.
  </div>
  <div class="card stack" id="boxOrigem"><h2>Como o caso chegou</h2>
   <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${[['presencial','Presencial no Conselho'],['telefone','Telefone / celular'],['anonima','Denúncia anônima'],['outro','Encaminhado por órgão']].map(([k,t])=>`<label class="chk"><input type="radio" name="origem" value="${k}" ${n.origem===k?'checked':''} data-act="origem">${t}</label>`).join('')}</div>
-  <div id="dnAnon" ${anon?'':'hidden'}><div class="note">${ic('lock',16)} <b>Denúncia anônima.</b> Não existe campo para o nome do denunciante, e nada que o identifique será guardado. Se gravar o áudio dele, a gravação vai para o <b>cofre</b> (acesso só por requisição judicial ou do Ministério Público).</div></div>
-  <div id="dnIdent" class="grid2" ${anon?'hidden':''}><label class="f">Nome do denunciante <span class="h">Nunca aparece em ofícios nem relatórios</span><input type="text" name="dn_nome"></label><label class="f">Contato do denunciante<input type="text" name="dn_contato"></label></div>
+  <div class="note">${ic('lock',16)} <b>O denunciante não é identificado.</b> O aplicativo não tem campo para nome nem contato de quem denuncia, e nada que o identifique é guardado. Se o áudio do denunciante for gravado, ele vai para o <b>cofre</b> (acesso só por requisição judicial ou do Ministério Público).</div>
  </div>
  <div class="card stack"><h2>Criança ou adolescente</h2>
   <div class="grid2"><label class="f">Nome<input type="text" name="v_nome" required></label><label class="f">Data de nascimento<input type="date" name="v_nasc"></label>
@@ -481,8 +482,18 @@ function telaNovo(){const n=S.novo||(S.novo={origem:'presencial'});const anon=n.
  </div>
  <div class="card stack"><h2>Situação</h2>
   <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">${Object.entries(TIPOS).map(([k,t])=>`<label class="chk" data-grupo="${t.grupo||'denuncia'}"><input type="checkbox" name="tipos" value="${k}">${esc(t.n)}</label>`).join('')}</div>
-  <label class="f">Relato <span class="h">Escreva o que a família, o responsável ou o denunciante contou. Você também pode anexar o áudio do atendimento na pasta do caso.</span><textarea name="relato" id="relatoNovo" rows="8"></textarea></label>
-  ${DITA?`<button type="button" class="btn sm" data-act="ditar" data-alvo="relatoNovo">${ic('mic',18)} <span id="ditarTxt">Ditar o relato</span></button>`:''}
+  <div id="sitSugestao"></div>
+  <label class="f">Relato <span class="h">Escreva o que a família, o responsável ou o denunciante contou, ou toque em "Gravar o relato" para a fala virar texto.</span><textarea name="relato" id="relatoNovo" rows="8"></textarea></label>
+  <div class="stack" style="gap:8px">
+   <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">
+    <button type="button" class="btn sm" id="vozBtn" data-act="voz" data-alvo="relatoNovo">${ic('mic',18)} <span id="vozTxt">Gravar o relato (a fala vira texto)</span></button>
+    <label class="small row" style="gap:6px">Quem está falando?<select id="vozQuem"><option value="denunciante">Denunciante</option><option value="responsavel">Responsável / família</option><option value="outro">Outra pessoa</option></select></label>
+    <button type="button" class="btn sm" data-act="sugerirSit">${ic('check',18)} Sugerir a situação pelo relato</button>
+   </div>
+   <p class="small" id="vozInterim" style="margin:0;font-style:italic;color:var(--navy2)"></p>
+   <p class="small mut" id="vozStatus" style="margin:0">Para a fala virar texto precisa de internet (o serviço de voz do Google faz a conversão). Sem internet, o áudio fica gravado e você digita depois. A gravação vai para a pasta do caso com selo digital; a do denunciante vai para o cofre.</p>
+   <div id="vozLista" class="small">${listaVozPend()}</div>
+  </div>
  </div>
  <p class="small mut" id="autoMsg" style="margin:0">Tudo o que você digita é salvo automaticamente. Se precisar sair, continua de onde parou.</p>
  <button class="btn pri" style="min-height:56px">Salvar e abrir a pasta do caso</button>
@@ -528,7 +539,7 @@ function tabResumo(x){const v=x.vitimas[0]||{},r=x.responsavel||{},d=x.denunciad
   <div class="grid2"><label class="f">RG<input type="text" name="d_rg" value="${esc(d.rg)}"></label><label class="f">Órgão expedidor<input type="text" name="d_oe" value="${esc(d.orgaoExp)}"></label><label class="f">Data de nascimento<input type="date" name="d_nasc" value="${esc(d.nascimento)}"></label><label class="f">CPF<input type="text" name="d_cpf" value="${esc(d.cpf)}"></label></div>
  </div>
  <div class="card stack"><h2>Situação</h2><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">${Object.entries(TIPOS).map(([k,t])=>`<label class="chk"><input type="checkbox" name="tipos" value="${k}" ${x.tipos.includes(k)?'checked':''}>${esc(t.n)}</label>`).join('')}</div>
- ${x.origem!=='anonima'&&x.denunciante?`<p class="small mut" style="margin:0">${ic('lock',14)} Denunciante identificado (protegido): ${esc(x.denunciante.nome||'—')}. Não aparece em nenhum documento.</p>`:''}</div>
+</div>
  <p class="small mut" id="autoMsg" style="margin:0">As alterações são salvas automaticamente.</p>
  <div class="row"><button class="btn pri">Salvar alterações</button>${x.status==='aberto'?'<button type="button" class="btn" data-act="encerrar">Encerrar caso</button>':'<button type="button" class="btn" data-act="reabrir">Reabrir caso</button>'}</div>
  </form>`}
@@ -547,7 +558,7 @@ function tabRelato(x){const vis=x.audios.filter(a=>!a.cofre),cof=x.audios.filter
   <p class="small mut" style="margin:0">Cada áudio recebe data, hora e um selo digital (SHA-256) que comprova que não foi alterado. Escute e transcreva no campo ao lado.</p>
   ${vis.length?vis.map(a=>blocoAudio(x,a)).join(''):'<p class="mut" style="margin:0">Nenhum áudio ainda.</p>'}
  </div>
- ${cof.length?`<div class="card stack"><h2>${ic('lock',20)} Cofre do denunciante anônimo</h2><p class="small mut" style="margin:0">${cof.length} gravação(ões) guardada(s) em separado, sem ligação com nenhum nome. Só abre com requisição judicial ou do Ministério Público, e cada abertura fica registrada.</p>
+ ${cof.length?`<div class="card stack"><h2>${ic('lock',20)} Cofre do denunciante</h2><p class="small mut" style="margin:0">${cof.length} gravação(ões) guardada(s) em separado, sem ligação com nenhum nome. Só abre com requisição judicial ou do Ministério Público, e cada abertura fica registrada.</p>
   ${cof.map(a=>a.apagado?`<p class="small">Áudio apagado em ${fData(a.apagado.em)} (confirmado por ${esc(a.apagado.por2)}).</p>`:S.cofreAberto===a.id?blocoAudio(x,a):`<div class="row"><span class="tag">${fData(a.data)}</span><button class="btn sm" data-act="abrirCofre" data-id="${a.id}">Abrir cofre</button>${x.status==='encerrado'?`<button class="btn sm red" data-act="apagarAudio" data-id="${a.id}">Pedir para apagar</button>`:''}</div>`).join('')}</div>`:''}`}
 function blocoAudio(x,a){if(a.apagado)return `<div class="audio"><p class="small" style="margin:0">Áudio de ${esc(a.quem)} apagado em ${fData(a.apagado.em)}. Pedido por ${esc(a.apagado.por1)}, confirmado por ${esc(a.apagado.por2)}. Motivo: ${esc(a.apagado.motivo)}.<br><span class="mut">Selo original: ${esc(a.hash.slice(0,24))}…</span></p></div>`;
  return `<div class="audio"><div class="stack" style="gap:8px"><b>${esc({denunciante:'Denunciante',denunciado:'Denunciado',responsavel:'Responsável',outro:'Outro'}[a.quem]||a.quem)} · ${fData(a.data)}</b>
@@ -742,8 +753,8 @@ const ACT={
  locWhats:()=>{const m=msgApoio();const e=S.emgAtual;const n=digitos(e.local);const alvo=n.length>=10?'55'+n.replace(/^55/,''):'';$('#locRes').innerHTML=`<a class="btn pri" href="https://wa.me/${alvo}?text=${encodeURIComponent(m)}" target="_blank" rel="noopener">Toque aqui para enviar</a>`},
  locCopiar:async()=>{try{await navigator.clipboard.writeText(msgApoio());toast('Mensagem copiada.')}catch(e){$('#locRes').textContent=msgApoio()}},
  filtro:t=>{S.filtro=t.dataset.v;render()},
- tipoAt:t=>{const ped=t.value==='pedido';$('#boxPedido').hidden=!ped;$('#boxDenunciado').hidden=ped;$('#boxOrigem').hidden=ped;document.querySelectorAll('[data-grupo]').forEach(l=>{l.style.order=(l.dataset.grupo==='pedido')===ped?0:1})},
- origem:t=>{const an=t.value==='anonima';$('#dnAnon').hidden=!an;$('#dnIdent').hidden=an;if(an)$('#dnIdent').querySelectorAll('input').forEach(i=>i.value='')},
+ tipoAt:t=>{const ped=t.value==='pedido';const vq=$('#vozQuem');if(vq&&!VOZ.on)vq.value=ped?'responsavel':'denunciante';$('#boxPedido').hidden=!ped;$('#boxDenunciado').hidden=ped;$('#boxOrigem').hidden=ped;document.querySelectorAll('[data-grupo]').forEach(l=>{l.style.order=(l.dataset.grupo==='pedido')===ped?0:1})},
+ origem:t=>{},
  abrirCaso:t=>{S.casoId=t.dataset.id;S.tab=t.dataset.tab||'resumo';S.cofreAberto=null;const x=casoAtual();if(x){logC(x,'Abriu a pasta do caso');salvar()}go('caso')},
  tab:t=>{S.tab=t.dataset.v;render();guardarLugar();salvar()},
  voltarCaso:()=>{S.view='caso';S.tab='docs';render()},
@@ -757,11 +768,13 @@ const ACT={
  docBaixar:async t=>{guardarDoc();const x=casoAtual(),d=x.documentos.find(z=>z.id===S.docId),c=Cx();const html=docCompleto(d,c);const ext='html';
   try{await DL.save({filename:`${d.titulo.replace(/[^\wÀ-ú -]/g,'').replace(/\s+/g,' ').trim()}.${ext}`,data:html});toast('Arquivo salvo. Abra e imprima pelo navegador.')}catch(e){toast(e&&e.code==='declined'?'Download cancelado.':'O download não está disponível aqui.')}},
  docRevisarIA:()=>revisarIA(),
- descartarRascunho:()=>confirmar('Descartar atendimento','O rascunho do atendimento não terminado será apagado.','Descartar',()=>{delete DB.rascunhos[S.sess.userId];salvar();render()},true),
+ descartarRascunho:()=>confirmar('Descartar atendimento','O rascunho do atendimento não terminado será apagado.','Descartar',async()=>{if(VOZ.on)await vozParar();await descartarVozPend();delete DB.rascunhos[S.sess.userId];salvar();render()},true),
  instalar:async()=>{if(!promptInstalar)return;promptInstalar.prompt();try{await promptInstalar.userChoice}catch(e){}promptInstalar=null;podeInstalar=false;render()},
  gerarRelatorio:()=>{const x=casoAtual(),c=Cx(),u=userAt();const r=htmlRelatorio(x,c,u);const d={id:uid(),tipo:'relatorio',titulo:`Relatório do conselheiro – Caso ${x.numero}`,html:r.html,artigos:r.art,criado:agora(),atualizado:agora()};x.documentos.push(d);logC(x,'Gerou o relatório do conselheiro');salvar();S.docId=d.id;S.preview=false;go('doc')},
  analisarIA:()=>analisarIA(),
  ditar:t=>ditar(t.dataset.alvo),
+ voz:t=>{VOZ.on?vozParar():vozIniciar(t.dataset.alvo)},
+ sugerirSit:()=>sugerirSituacao(),
  verificarSelo:async t=>{const x=casoAtual();const a=x.audios.find(z=>z.id===t.dataset.id);const b=await idbGet('blobs',a.id);if(!b)return toast('Arquivo do áudio não encontrado neste aparelho.');const h=await shaBlob(b);toast(h===a.hash?'Selo conferido: o áudio está íntegro, sem alteração.':'ATENÇÃO: o selo não confere. O arquivo foi alterado.',5000)},
  salvarTransc:t=>{const x=casoAtual();const a=x.audios.find(z=>z.id===t.dataset.id);a.transcricao=document.querySelector(`[data-transc="${a.id}"]`).value;logC(x,'Salvou transcrição de áudio');salvar();toast('Transcrição salva.')},
  abrirCofre:t=>{S.cofreId=t.dataset.id;modal(`<h2>${ic('lock',20)} Abrir o cofre</h2><p class="small mut" style="margin:0">Só com requisição judicial ou do Ministério Público. A abertura fica registrada.</p><form data-form="cofre" class="stack"><label class="f">Quem requisitou<select name="org"><option>Poder Judiciário</option><option>Ministério Público</option></select></label><label class="f">Nº da requisição / processo<input type="text" name="num" required></label><label class="f">Sua senha<input type="password" name="s" required autocomplete="current-password"></label><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Abrir</button></div></form>`)},
@@ -1082,6 +1095,85 @@ function ditar(alvo){if(!DITA)return;ditAlvo=alvo;
  if(ditando){DITA.stop().catch(()=>{});return}
  DITA.start().catch(e=>{toast(e&&e.code==='not_granted'?'Ditado não autorizado. Continue digitando.':'Não foi possível iniciar o ditado.')})}
 
+
+/* ================= Voz no relato (reconhecimento de voz do navegador) ================= */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const VOZ={on:false,rec:null,mr:null,stream:null,chunks:[],inicio:0,alvo:null,interim:'',t:null,fim:null,quem:'denunciante',status:''};
+function fmtDur(s){s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function vozMsg(m){VOZ.status=m;const el=$('#vozStatus');if(el)el.textContent=m}
+function vozUI(){const b=$('#vozTxt');if(b)b.textContent=VOZ.on?'Parar a gravação ('+fmtDur((Date.now()-VOZ.inicio)/1000)+')':'Gravar o relato (a fala vira texto)';
+ const bt=$('#vozBtn');if(bt){bt.classList.toggle('pri',VOZ.on);bt.style.background=VOZ.on?'#c62828':'';bt.style.color=VOZ.on?'#fff':''}
+ const it=$('#vozInterim');if(it)it.textContent=VOZ.on&&VOZ.interim?'Ouvindo: '+VOZ.interim:'';const q=$('#vozQuem');if(q)q.disabled=VOZ.on}
+function vozAutoSalvar(){const f=document.querySelector('[data-form="novo"]');if(f&&S.sess)agendar('f_novo',()=>AUTOSAVE.novo(f),300)}
+function listaVozPend(){const u=S.sess&&userAt&&userAt();const L=(u&&DB.audiosPend&&DB.audiosPend[u.id])||[];if(!L.length)return '';
+ return `<div class="note" style="margin:0">${ic('lock',14)} <b>${L.length} gravação(ões) guardada(s)</b>, que vão para a pasta do caso ao salvar:<br>${L.map(a=>`${esc({denunciante:'Denunciante (vai para o cofre)',responsavel:'Responsável / família',outro:'Outra pessoa'}[a.quem]||a.quem)} · ${fData(a.data)} · ${fmtDur(a.dur)}`).join('<br>')}</div>`}
+async function descartarVozPend(){const u=userAt();if(!u||!DB.audiosPend||!DB.audiosPend[u.id])return;for(const a of DB.audiosPend[u.id])await idbDel('blobs',a.id);delete DB.audiosPend[u.id]}
+async function vozIniciar(alvo){if(VOZ.on)return;VOZ.alvo=alvo;VOZ.chunks=[];VOZ.interim='';VOZ.quem=($('#vozQuem')||{}).value||'denunciante';
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Este aparelho não permite gravar pelo aplicativo. Digite o relato.',5000);return}
+ try{VOZ.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}
+ catch(e){toast('O microfone não foi liberado. Permita o microfone (no cadeado ao lado do endereço, ou nas permissões do aplicativo) e toque de novo.',7000);return}
+ VOZ.mr=null;try{const tipos=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'];const mt=window.MediaRecorder&&tipos.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));
+  VOZ.mr=mt?new MediaRecorder(VOZ.stream,{mimeType:mt}):new MediaRecorder(VOZ.stream);VOZ.mr.ondataavailable=ev=>{if(ev.data&&ev.data.size)VOZ.chunks.push(ev.data)};VOZ.mr.onstop=vozGuardar;VOZ.mr.start(1000)}catch(e){VOZ.mr=null}
+ VOZ.on=true;VOZ.inicio=Date.now();
+ if(!navigator.onLine)vozMsg('Gravando sem internet. O áudio fica guardado; o texto você digita depois, ouvindo a gravação na pasta do caso.');
+ else if(SR){vozMsg('Gravando e transformando em texto… Fale perto do microfone. Confira e corrija o texto depois.');vozSR()}
+ else if(DITA){vozMsg('Gravando e transformando em texto…');if(!ditando)ditar(alvo)}
+ else vozMsg('Gravando. Este aparelho não transforma voz em texto; o áudio fica guardado para você digitar depois.');
+ if(!VOZ.mr)vozMsg('Este aparelho não consegue guardar o áudio, mas a fala continua virando texto.');
+ vozUI();clearInterval(VOZ.t);VOZ.t=setInterval(vozUI,1000)}
+function vozSR(){let r;try{r=new SR()}catch(e){return}r.lang='pt-BR';r.continuous=true;r.interimResults=true;VOZ.rec=r;
+ r.onresult=ev=>{let fin='',tmp='';for(let i=ev.resultIndex;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)fin+=t;else tmp+=t}
+  if(fin.trim()){const el=document.getElementById(VOZ.alvo);if(el){el.value=(el.value.trim()?el.value.replace(/\s*$/,' '):'')+fin.trim();el.scrollTop=el.scrollHeight;vozAutoSalvar()}}
+  VOZ.interim=tmp;vozUI()};
+ r.onerror=ev=>{if(ev.error==='no-speech'||ev.error==='aborted')return;if(VOZ.rec===r)VOZ.rec=null;
+  vozMsg(({network:'A conexão com o serviço de voz falhou. O áudio continua sendo gravado; o texto você digita depois.','not-allowed':'O serviço de voz não foi permitido. O áudio continua sendo gravado.','service-not-allowed':'O serviço de voz não está disponível neste aparelho. O áudio continua sendo gravado.','audio-capture':'Neste aparelho não dá para gravar e transformar em texto ao mesmo tempo. O áudio continua sendo gravado.'})[ev.error]||'O texto parou de ser gerado. O áudio continua sendo gravado.')};
+ r.onend=()=>{if(VOZ.on&&VOZ.rec===r){try{r.start()}catch(e){}}};
+ try{r.start()}catch(e){VOZ.rec=null}}
+function vozParar(){return new Promise(ok=>{if(!VOZ.on)return ok();VOZ.on=false;clearInterval(VOZ.t);
+ if(VOZ.rec){const r=VOZ.rec;VOZ.rec=null;try{r.stop()}catch(e){}}
+ if(ditando&&DITA)DITA.stop().catch(()=>{});
+ VOZ.interim='';vozUI();
+ if(VOZ.mr&&VOZ.mr.state!=='inactive'){VOZ.fim=ok;setTimeout(()=>{if(VOZ.fim===ok){VOZ.fim=null;ok()}},8000);try{VOZ.mr.stop()}catch(e){VOZ.fim=null;vozFechar();ok()}}else{vozFechar();ok()}})}
+function vozFechar(){try{VOZ.stream&&VOZ.stream.getTracks().forEach(t=>t.stop())}catch(e){}VOZ.stream=null}
+async function vozGuardar(){const fim=VOZ.fim;VOZ.fim=null;vozFechar();
+ try{const tipo=(VOZ.mr&&VOZ.mr.mimeType)||'audio/webm';const blob=new Blob(VOZ.chunks,{type:tipo});VOZ.chunks=[];const dur=(Date.now()-VOZ.inicio)/1000;
+  if(blob.size>1000){const u=userAt();const id=uid();const h=await shaBlob(blob);await idbPut('blobs',id,blob);const d=new Date();const ext=tipo.includes('mp4')?'m4a':tipo.includes('ogg')?'ogg':'webm';
+   DB.audiosPend=DB.audiosPend||{};(DB.audiosPend[u.id]=DB.audiosPend[u.id]||[]).push({id,quem:VOZ.quem,nome:'Relato '+pad(d.getDate())+'-'+pad(d.getMonth()+1)+' '+pad(d.getHours())+'h'+pad(d.getMinutes())+'.'+ext,tipo,tamanho:blob.size,hash:h,data:agora(),dur});
+   salvar();const L=$('#vozLista');if(L)L.innerHTML=listaVozPend();vozMsg('Gravação guardada ('+fmtDur(dur)+'). Confira o texto do relato e corrija o que for preciso.')}}
+ catch(e){console.error(e);toast('Não foi possível guardar a gravação.')}
+ if(fim)fim()}
+
+/* ================= Sugerir a situação pelo relato (funciona no aparelho, nada é enviado) ================= */
+const SIT_PALAVRAS={
+ fisica:['bate','bateu','batendo','batia','apanha','apanhou','apanhando','espanc','agredi','agress','surra','chinelad','cintad','cinto','pancad','machuc','hematoma','roxo','roxa','queimad','queimou','empurr','tapa','tapas','soco','socos','chute','chutou','maus-trat','maus trat','castigo fisico','enforc','lesao','lesoes','ferida','ferimento'],
+ sexual:['abuso sexual','abusou','abusava','abusando','abusad','estupr','assedi','sexual','sexo','partes intimas','parte intima','bolin','molest','exploracao sexual','prostitu','nudez','nude','nudes','fotos intimas','pedofil','aliciad','alicia','toques','tocava nela','tocava nele','passava a mao','gravidez','gravida'],
+ psicologica:['humilh','xinga','xingou','ameac','ameaça','grita com','aterroriz','chantag','desprez','ofende','ofensa','isolad','tranca','trancad','medo do','tem medo','violencia psicologica','alienacao parental'],
+ negligencia:['sozinho','sozinha','sozinhos','sozinhas','abandon','neglig','sem comida','passa fome','passando fome','fome','sem alimento','suja','sujo','sem higiene','sem banho','sem cuidado','largad','sem vacina','desnutri','nao leva ao medico','nao cuida','descuid','sem roupa','sem supervisao','deixa as criancas','deixa a crianca','deixa o menino','deixa a menina'],
+ escolar:['nao vai a escola','nao vai para a escola','nao vai pra escola','nao esta indo a escola','nao esta indo para a escola','falta na escola','faltas','faltando','falta muito','evasao','evadid','infrequen','fora da escola','abandonou a escola','deixou de estudar','parou de estudar','nao frequenta','nao estuda','sem estudar'],
+ trabalho:['trabalho infantil','trabalhando','trabalha na','trabalha no','trabalha de','vendendo','vende na','vende no','vende nas','carvoaria','lavoura','na roca','catando','reciclagem','trabalho domestico','empregada domestica','servico pesado','obrigado a trabalhar','obrigada a trabalhar'],
+ drogas:['droga','drogas','maconha','crack','cocaina','alcool','bebida','bebendo','bebe muito','bebado','bebada','embriag','cheira cola','cheirando cola','entorpec','usuario de','usuaria de','fumando','cigarro','pino'],
+ rua:['situacao de rua','mora na rua','dorme na rua','dormindo na rua','vive na rua','vivendo na rua','pedindo dinheiro','pedindo esmola','esmola','perambul','na rua ate tarde','na rua de madrugada','fica na rua'],
+ conflito:['briga em casa','brigas em casa','briga dos pais','brigam muito','discussao','discussoes','desobedien','rebelde','nao obedece','nao respeita','conflito','separacao','separados','divorcio','mal comportamento','comportamento'],
+ saude:['consulta','psicolog','exame','medico','tratamento','remedio','medicamento','posto de saude','ubs','dentista','terapia','fonoaudiolog','laudo','autis','tdah','neurolog','psiquiatr','cirurgia'],
+ documento:['certidao','registro de nascimento','registro civil','segunda via','2a via','2ª via','identidade','rg','cpf','documento','documentos','sem registro','nao foi registrad','nao registrad'],
+ vaga:['vaga','matricula','matricular','transferencia escolar','historico escolar','declaracao escolar','escola nega','escola negou','escola nao aceita','escola recusou','escola nao quer','creche'],
+ social:['assistente social','beneficio','bolsa familia','bpc','cesta basica','cadastro unico','cadunico','cras','auxilio','aluguel social','vulnerabilidade'],
+ judicial:['guarda','acolhimento','acolhid','abrigo','abrigad','pensao','pensao alimenticia','visita do pai','visita da mae','direito de visita','tutela','adocao','destituicao','afastamento do lar'],
+ infracional:['furtou','furto','roubou','roubo','pichou','depredou','ato infracional','quebrou','arrombou']
+};
+function semAcento(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ª/g,'a')}
+function sugerirSituacao(){const f=document.querySelector('[data-form="novo"]');if(!f)return;const txt=semAcento(f.relato.value);
+ const box=$('#sitSugestao');if(!txt.trim()){toast('Escreva ou grave o relato primeiro.');return}
+ const ped=(f.querySelector('input[name=tipoAt]:checked')||{}).value==='pedido';const idade=Number(f.v_idade&&f.v_idade.value);
+ const achou=[];Object.entries(SIT_PALAVRAS).forEach(([k,lista])=>{if(!TIPOS[k])return;if(!ped&&TIPOS[k].grupo==='pedido')return;if(k==='infracional'&&idade>=12)return;
+  const hits=[...new Set(lista.filter(w=>{const p=semAcento(w);return new RegExp('(^|[^a-z0-9])'+p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+(p.length<=4?'($|[^a-z0-9])':''),'').test(txt)}))];
+  if(hits.length)achou.push([k,hits])});
+ f.querySelectorAll('label[data-grupo]').forEach(l=>l.style.outline='');
+ if(!achou.length){if(box)box.innerHTML=`<div class="note" style="margin:0">Não encontrei uma situação clara no relato. Marque a situação manualmente ou use "Outra situação".</div>`;return}
+ achou.forEach(([k])=>{const i=f.querySelector(`input[name=tipos][value="${k}"]`);if(i){i.checked=true;const l=i.closest('label');if(l)l.style.outline='3px solid #2e7d32'}});
+ if(box)box.innerHTML=`<div class="note" style="margin:0;border:2px solid #2e7d32">${ic('check',16)} <b>Situações sugeridas pelo relato</b> (marcadas em verde):<br>${achou.map(([k,h])=>`<b>${esc(TIPOS[k].n)}</b> <span class="small mut">– achei: ${h.slice(0,4).map(esc).join(', ')}</span>`).join('<br>')}<br><span class="small">Confira: desmarque o que não se aplica e marque o que faltar. Quem decide é o conselheiro.</span></div>`;
+ box.scrollIntoView({behavior:'smooth',block:'center'});vozAutoSalvar()}
+
 /* ================= Formulários ================= */
 function lerNovo(){const f=document.querySelector('[data-form="novo"]');if(!f)return S.novo||{};const o={};new FormData(f).forEach((v,k)=>{if(k==='tipos'){(o.tipos=o.tipos||[]).push(v)}else o[k]=v});return o}
 const FORM={
@@ -1096,14 +1188,15 @@ const FORM={
   const salt=uid();const u={id:uid(),conselhoId:c.id,licencaId:l.id,nome:f.nome.value.trim(),cpf:f.cpf.value.trim(),email:f.email.value.trim(),salt,hash:await sha(salt+f.s1.value),ativo:true,criado:agora()};DB.users.push(u);if(!l.demo)l.userId=u.id;
   S.sess={tipo:'cons',userId:u.id,conselhoId:c.id};DB.ultimoConselho=c.id;logG('Ativou o acesso com código',u.nome);salvar();toast('Acesso criado. Bem-vindo(a)!');go('inicio')},
  adminLogin:async f=>{if(bloqueado())return;if(!DB.admin||await sha(DB.admin.salt+f.s.value)!==DB.admin.hash)return falhou('Senha incorreta.');DB.falhas=0;S.sess={tipo:'admin'};logG('Entrou no painel do administrador',DB.admin.nome);salvar();go('admin')},
- novo:async f=>{const o=lerNovo();const c=Cx(),u=userAt();c.casoSeq++;const ano=new Date().getFullYear();
+ novo:async f=>{if(VOZ.on){toast('Guardando a gravação…');await vozParar()}const o=lerNovo();const c=Cx(),u=userAt();c.casoSeq++;const ano=new Date().getFullYear();
   const x={id:uid(),numero:`${String(c.casoSeq).padStart(4,'0')}/${ano}`,conselhoId:c.id,donoId:u.id,criado:agora(),status:'aberto',encerradoEm:null,tipoAt:o.tipoAt||'denuncia',servico:o.servico||'',origem:o.tipoAt==='pedido'?'presencial':(o.origem||'presencial'),
-   denunciante:o.origem==='anonima'?null:{nome:o.dn_nome||'',contato:o.dn_contato||''},
+   denunciante:null,
    vitimas:[{nome:o.v_nome,nascimento:o.v_nasc,idade:o.v_idade,escola:o.v_escola,endereco:o.v_end}],responsavel:{nome:o.r_nome,parentesco:o.r_par,contato:o.r_contato},
    denunciado:{nome:o.d_nome,apelido:o.d_apelido,contato:o.d_contato,idade:o.d_idade,endereco:o.d_end,rg:o.d_rg,orgaoExp:o.d_oe,nascimento:o.d_nasc,cpf:o.d_cpf},
    tipos:o.tipos||[],relato:o.relato||'',sintese:'',atendimentos:[{data:agora(),descricao:o.tipoAt==='pedido'?'Atendimento inicial: pedido de ajuda da família'+(o.servico?' ('+o.servico+')':''):'Atendimento inicial: '+({presencial:'presencial no Conselho',telefone:'por telefone',anonima:'denúncia anônima',outro:'encaminhamento de órgão'}[o.origem]||''),por:u.nome}],
    audios:[],scans:[],encaminhamentos:[],documentos:[],sipia:{lancado:false,numero:'',data:'',passos:{}},log:[]};
-  DB.casos.push(x);logC(x,'Criou o caso');S.novo=null;if(DB.rascunhos)delete DB.rascunhos[u.id];salvar();S.casoId=x.id;S.tab=x.tipos.length?'guia':'resumo';toast('Caso '+x.numero+' criado.');go('caso')},
+  const pend=(DB.audiosPend||{})[u.id]||[];pend.forEach(a=>{const cofre=x.tipoAt!=='pedido'&&a.quem==='denunciante';x.audios.push(Object.assign({},a,{cofre,transcricao:''}))});if(DB.audiosPend)delete DB.audiosPend[u.id];
+  DB.casos.push(x);logC(x,'Criou o caso');pend.forEach(a=>logC(x,`Gravou o relato em áudio (${{denunciante:'denunciante',responsavel:'responsável/família',outro:'outra pessoa'}[a.quem]||a.quem})${x.tipoAt!=='pedido'&&a.quem==='denunciante'?' – guardado no cofre':''}`));S.novo=null;if(DB.rascunhos)delete DB.rascunhos[u.id];salvar();S.casoId=x.id;S.tab=x.tipos.length?'guia':'resumo';toast('Caso '+x.numero+' criado.');go('caso')},
  resumo:f=>{const x=casoAtual();aplicarResumo(f,x);logC(x,'Atualizou cadastros'+(x.denunciado?.nome&&!docsPendentes(x).length?' (documentos do denunciado completos)':''));salvar();toast('Cadastros salvos.');render()},
  relato:f=>{const x=casoAtual();x.relato=f.relato.value;x.sintese=f.sintese.value;logC(x,'Atualizou relato/síntese');salvar();toast('Relato salvo.')},
  encaminhar:f=>{const x=casoAtual(),c=Cx(),u=userAt();const ids=[...f.querySelectorAll('[name=org]:checked')].map(i=>i.value);if(!ids.length)return toast('Escolha pelo menos um órgão.');
@@ -1136,7 +1229,7 @@ const FORM={
 };
 const CHANGE={
  audio:async inp=>{const fl=inp.files[0];if(!fl)return;const x=casoAtual();const quem=$('#audioQuem').value;const id=uid();const h=await shaBlob(fl);await idbPut('blobs',id,fl);
-  const cofre=x.origem==='anonima'&&quem==='denunciante';x.audios.push({id,quem,nome:fl.name,tipo:fl.type,tamanho:fl.size,hash:h,data:agora(),cofre,transcricao:''});logC(x,`Anexou áudio de ${quem}${cofre?' (guardado no cofre)':''}`);salvar();render();toast(cofre?'Áudio guardado no cofre do denunciante anônimo.':'Áudio guardado com selo digital.')},
+  const cofre=x.tipoAt!=='pedido'&&quem==='denunciante';x.audios.push({id,quem,nome:fl.name,tipo:fl.type,tamanho:fl.size,hash:h,data:agora(),cofre,transcricao:''});logC(x,`Anexou áudio de ${quem}${cofre?' (guardado no cofre)':''}`);salvar();render();toast(cofre?'Áudio do denunciante guardado no cofre.':'Áudio guardado com selo digital.')},
  scan:async inp=>{const x=casoAtual();const de=$('#scanDe').value.trim();for(const fl of inp.files){const id=uid();await idbPut('blobs',id,fl);x.scans.push({id,nome:de||fl.name,tipo:fl.type||'image/jpeg',data:agora()})}logC(x,`Escaneou ${inp.files.length} documento(s)`);salvar();render();toast('Documento(s) guardado(s) na pasta.')},
  escala:async inp=>{const fl=inp.files[0];if(!fl)return;const c=Cx(),m=S.escMes;const dias=guardarEscalaForm();const ant=escalaDe(c,m);const e=ant||(DB.escalas[c.id][m]={dias:{}});
   if(e.imagemId){e.versoes=e.versoes||[];e.versoes.push({imagemId:e.imagemId,fotoOriginalId:e.fotoOriginalId,imagemTipo:e.imagemTipo,original:e.original,dias:e.dias,trocas:e.trocas,guardadoEm:agora()})}
@@ -1171,6 +1264,9 @@ document.addEventListener('keydown',e=>{S.ultimo=Date.now();if(e.key==='Escape'&
  if(!DB.licencas){DB.licencas=DB.conselhos.filter(c=>c.codigo).map(c=>({id:uid(),codigo:c.codigo,conselhoId:c.id,comprador:'Demonstração (uso livre)',validade:somaDias(hoje(),365),status:'ativa',demo:true,userId:null}));DB.users.forEach(u=>{const l=DB.licencas.find(z=>z.conselhoId===u.conselhoId);if(l&&!u.licencaId)u.licencaId=l.id})}
  DB.escalasExcluidas=DB.escalasExcluidas||{};DB.escalas=DB.escalas||{};DB.rascunhos=DB.rascunhos||{};DB.lugar=DB.lugar||{};DB.cfg=DB.cfg||{};
  if(!DB.v3){DB.conselhos.forEach(addExemplos);DB.v2=DB.v3=true}
+ DB.audiosPend=DB.audiosPend||{};
+ (DB.casos||[]).forEach(x=>{if(x.denunciante)x.denunciante=null;(x.audios||[]).forEach(a=>{if(x.tipoAt!=='pedido'&&a.quem==='denunciante')a.cofre=true})});
+ Object.values(DB.rascunhos||{}).forEach(r=>{if(r&&r.dados){delete r.dados.dn_nome;delete r.dados.dn_contato}});
  DB.conselhos.forEach(c=>{if(c.logo==null&&c.codigo==='CURUCA-2026')c.logo=LOGO_DEF;if(c.emblema==null&&c.codigo==='CURUCA-2026')c.emblema=EMB_DEF});
  S.view=DB.admin?'capa':'setup';salvar();render();ligarRecursos()})();
 }
