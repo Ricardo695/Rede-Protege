@@ -302,8 +302,9 @@ let salvarH;function salvar(){clearTimeout(salvarH);salvarH=setTimeout(()=>idbPu
 let DB=null;
 const S={view:'capa',sess:null,casoId:null,tab:'resumo',docId:null,preview:false,ultimo:Date.now(),filtro:'aberto',busca:'',rel:{de:null,ate:null,preset:'mes'},novo:null};
 const Cx=()=>DB.conselhos.find(c=>c.id===(S.sess?.conselhoId||DB.ultimoConselho))||DB.conselhos[0];
-const meusCasos=()=>DB.casos.filter(c=>c.donoId===S.sess?.userId);
-const casoAtual=()=>DB.casos.find(c=>c.id===S.casoId&&c.donoId===S.sess?.userId);
+const temAcesso=(c,uid)=>c.donoId===uid||(c.compart||[]).some(z=>z.userId===uid&&z.status==='aceito');
+const meusCasos=()=>DB.casos.filter(c=>temAcesso(c,S.sess?.userId));
+const casoAtual=()=>DB.casos.find(c=>c.id===S.casoId&&temAcesso(c,S.sess?.userId));
 const userAt=()=>DB.users.find(u=>u.id===S.sess?.userId);
 function logC(caso,acao){caso.log.push({data:agora(),nome:userAt()?.nome||'—',acao,aparelho:aparelho()})}
 function logG(acao,nome){DB.acessos.unshift({data:agora(),nome:nome||userAt()?.nome||'Administrador',acao,aparelho:aparelho()});DB.acessos=DB.acessos.slice(0,400)}
@@ -339,7 +340,7 @@ function render(){
  else if(v==='admin'){if(S.sess?.tipo!=='admin'){S.view='adminLogin';return render()}h=moldura(telaAdmin(),'admin')}
  else{ if(!S.sess){S.view='capa';return render()} if(S.sess.tipo==='admin'){S.view='admin';return render()}
   const map={inicio:telaInicio,casos:telaCasos,novo:telaNovo,caso:telaCaso,rede:telaRede,relatorios:telaRelatorios,config:telaConfig,doc:telaDoc};
-  h=moldura((map[v]||telaInicio)(),v);
+  h=moldura(bannerAlertas(false)+convitesCompart()+(map[v]||telaInicio)(),v);
  }
  $('#app').innerHTML=h;
  if(v==='caso'||v==='doc')ligarAudios();
@@ -360,9 +361,10 @@ function telaSetup(){return `<div class="capa"><div class="capa-in" style="justi
 
 function telaCapa(){const c=Cx();const tel=c.telefone||'';
  const emg=c.emerg.map(e=>{const n=e.local||e.geral;return `<div class="emg"><span class="t"><b style="font-size:15px">${esc(e.nome)}</b><span>${esc(e.geral)}${e.local?' · local: '+esc(e.local):''}</span></span>
-  <a class="sq" style="background:var(--red)" href="tel:${esc(digitos(n))}" aria-label="Ligar para ${esc(e.nome)}">${ic('tel',22,'#fff')}</a>
+  <a class="sq" style="background:var(--red)" href="tel:${esc(digitos(n))}" data-emg="${e.id}" aria-label="Ligar para ${esc(e.nome)}">${ic('tel',22,'#fff')}</a>
   <button class="sq" style="background:#fff" data-act="localizacao" data-id="${e.id}" aria-label="Enviar localização para ${esc(e.nome)}">${ic('pin',22,'#17305E')}</button></div>`}).join('');
  return `<div class="capa"><div class="capa-in">
+ ${bannerAlertas(true)}
  <div class="marca"><img src="${emb(c)}" alt="Emblema do ${esc(c.nome)} de ${esc(c.cidade)}"><div><h1>Rede Protege</h1><p>${esc((c.cidade+' - '+(c.uf==='PA'?'PARÁ':c.uf)).toUpperCase())}</p></div></div>
  <p style="margin:0;font-size:13px;color:#D3DDF0;text-align:center">Atendimento do Conselho Tutelar, do relato ao SIPIA</p>
  ${tel?`<a class="tel" href="tel:+55${esc(digitos(tel))}"><span class="ico-c">${ic('tel',26,'#fff')}</span><span style="display:flex;flex-direction:column"><span style="font-size:13px;font-weight:600;color:#4A5568">${esc(c.nome)} · ${esc(c.cidade)} – ${esc(c.uf)}</span><b>${esc(tel)}</b></span></a>`:''}
@@ -510,6 +512,7 @@ function telaCaso(){const x=casoAtual();if(!x){S.view='casos';return telaCasos()
  return `<button class="btn ghost sm" style="align-self:flex-start;padding:0" data-act="ir" data-v="casos">${ic('back',18)} Meus casos</button>
  <div class="row" style="justify-content:space-between"><div><h1>Caso ${esc(x.numero)}</h1><p class="mut small" style="margin:4px 0 0">Aberto em ${fData(x.criado)} · ${x.tipoAt==='pedido'?'Pedido de ajuda da família':x.origem==='anonima'?'Denúncia anônima':{presencial:'Presencial',telefone:'Telefone',outro:'Encaminhado por órgão'}[x.origem]}</p></div>
  <span class="tag ${x.status==='aberto'?'':'green'}">${x.status==='aberto'?'Em aberto':'Encerrado em '+fData(x.encerradoEm)}</span></div>
+ ${blocoCompartilhar(x)}
  <div class="tabs" role="tablist">${tabs.map(([k,t])=>`<button class="${S.tab===k?'on':''}" data-act="tab" data-v="${k}" role="tab" aria-selected="${S.tab===k}">${t}</button>`).join('')}</div>
  ${S.tab!=='resumo'?`<button class="btn sm" style="align-self:flex-start;border:2px solid var(--navy);font-weight:700" data-act="tab" data-v="resumo">${ic('back',18)} Voltar à primeira página (dados do atendimento)</button>`:`<p class="small mut" style="margin:0">Você está na primeira página do caso: os dados do atendimento. Confira, corrija e siga pelas abas acima.</p>`}
  ${body(x)}`}
@@ -634,11 +637,16 @@ function cabecalho(c){return `<div class="tb">${logoHTML(c)}<div>${esc(c.leis)}<
 function artigosDoc(d){return (d.artigos||[]).filter(k=>ECA[k])}
 function telaDoc(){const x=casoAtual();const d=x?.documentos.find(z=>z.id===S.docId);if(!d){S.view='caso';return telaCaso()}const c=Cx();
  return `<button class="btn ghost sm" style="align-self:flex-start;padding:0" data-act="voltarCaso">${ic('back',18)} Pasta do caso ${esc(x.numero)}</button>
- <div class="row" style="justify-content:space-between"><h1>${esc(d.titulo)}</h1><span class="tag amber">Rascunho para revisão</span></div>
+ <div class="row" style="justify-content:space-between"><h1>${esc(d.titulo)}</h1>${(d.assinaturas||[]).length?`<span class="tag green">Assinado por ${esc(d.assinaturas.map(a=>a.nome).join(', '))}</span>`:'<span class="tag amber">Rascunho para revisão</span>'}</div>
+ <div class="card stack" style="border:2px solid var(--navy)"><div class="row" style="flex-wrap:wrap;gap:8px">
+  <button class="btn pri sm" data-act="docAssinar">${ic('check',18)} Assinar eletronicamente</button>
+  ${(d.assinaturas||[]).length?`<button class="btn sm" data-act="docTirarAss">Tirar a assinatura eletrônica (para assinar à mão)</button>`:''}
+  ${d.tipo==='oficio'?`<button class="btn sm" data-act="docEnviar">${ic('tel',18)} Enviar ao órgão</button>`:''}</div>
+  <p class="small mut" style="margin:0">${(d.assinaturas||[]).length?'Documento assinado: para mudar o texto, tire a assinatura eletrônica, edite e assine de novo. Para entregar em mãos, tire a assinatura eletrônica, imprima e assine à caneta.':'Revise o texto, depois assine. Cada conselheiro do caso assina com a própria assinatura (cadastrada em Configurações → Minha assinatura).'}</p></div>
  <div class="row"><button class="btn ${S.preview?'':'pri'} sm" data-act="docModo" data-v="0">Editar</button><button class="btn ${S.preview?'pri':''} sm" data-act="docModo" data-v="1">Visualizar</button>
  <button class="btn sm" data-act="docSalvar">Salvar</button><button class="btn sm" data-act="docImprimir">Imprimir</button>${DL?'<button class="btn sm" data-act="docBaixar">Baixar para imprimir</button>':''}${IA?'<button class="btn sm" data-act="docRevisarIA">Revisar com IA</button>':''}</div>
  <div id="iaRev"></div>
- <div class="docwrap"><div class="folha">${cabecalho(c)}<div id="docCorpo" contenteditable="${S.preview?'false':'true'}">${d.html}</div></div></div>
+ <div class="docwrap"><div class="folha">${cabecalho(c)}<div id="docCorpo" contenteditable="${S.preview||(d.assinaturas||[]).length?'false':'true'}">${d.html}</div></div></div>
  ${artigosDoc(d).length?`<div class="card stack"><h2>Conferir os artigos citados</h2><p class="small mut" style="margin:0">Texto da Lei nº 8.069/90 guardado no app. Confira sempre no texto oficial em planalto.gov.br.</p>${artigosDoc(d).map(k=>`<div><b>${esc(ECA[k].r)}</b> <span class="tag">${ECA[k].k==='texto'?'texto da lei':'resumo'}</span><p style="margin:4px 0 0" class="small">${esc(ECA[k].t)}</p></div>`).join('<hr>')}</div>`:''}`}
 
 function htmlOficio(x,o,num,prazo,c,u,servico){const v=x.vitimas[0]||{};const resp=o.responsaveis[0];
@@ -654,7 +662,7 @@ function htmlOficio(x,o,num,prazo,c,u,servico){const v=x.vitimas[0]||{};const re
  <p style="text-align:justify"><b>Síntese dos fatos:</b> ${esc(x.sintese||'[escreva aqui a síntese dos fatos]')}</p>
  <p style="text-align:justify"><b>Fundamentação:</b> ${fund.map(k=>esc(ECA[k].r.replace('Art.','art.'))).join('; ')}, da Lei nº 8.069/90.</p>
  <p style="text-align:justify">Solicitamos que este Conselho seja informado sobre o recebimento deste ofício e sobre as providências adotadas, no prazo de ${prazo} dias.</p>
- <p>Atenciosamente,</p><p style="margin-top:40px;text-align:center"><span style="display:inline-block;width:min(300px,80%);border-top:1px solid #000"></span><br><b>${esc(u.nome)}</b><br>Conselheiro(a) Tutelar – ${esc(c.cidade)}-${esc(c.uf)}</p>`}}
+ <p>Atenciosamente,</p>${blocoAssinaturas(x,c)}`}}
 function htmlRelatorio(x,c,u){const v=x.vitimas[0]||{},r=x.responsavel||{},d=x.denunciado||{};const idade=idadeDe(v.nascimento,v.idade);
  const fund=[...new Set(['131',...x.tipos.flatMap(t=>TIPOS[t].art)])].filter(k=>ECA[k]);
  return {art:fund,html:`<p style="text-align:center"><b>RELATÓRIO DE ATENDIMENTO – CASO Nº ${esc(x.numero)}</b></p>
@@ -665,7 +673,7 @@ function htmlRelatorio(x,c,u){const v=x.vitimas[0]||{},r=x.responsavel||{},d=x.d
  <p><b>4. Atendimentos realizados</b><br>${x.atendimentos.map(a=>fData(a.data)+' – '+esc(a.descricao)).join('<br>')}</p>
  <p><b>5. Encaminhamentos</b><br>${x.encaminhamentos.map(e=>esc(e.orgaoNome)+' – Ofício nº '+esc(e.oficioNum)+' em '+fData(e.data)+' ('+statusEnc(e)[0].toLowerCase()+')').join('<br>')||'Nenhum até o momento.'}</p>
  <p style="text-align:justify"><b>6. Fundamentação</b><br>${fund.map(k=>esc(ECA[k].r)).join('; ')}, da Lei nº 8.069/90.</p>
- <p style="margin-top:40px;text-align:center">${esc(c.cidade)}-${esc(c.uf)}, ${dataExtenso()}.<br><br><span style="display:inline-block;width:min(300px,80%);border-top:1px solid #000"></span><br><b>${esc(u.nome)}</b><br>Conselheiro(a) Tutelar</p>`}}
+ <p style="margin-top:40px;text-align:center">${esc(c.cidade)}-${esc(c.uf)}, ${dataExtenso()}.</p>${blocoAssinaturas(x,c)}`}}
 
 /* ---------- Rede de proteção ---------- */
 function telaRede(){const orgs=orgaosDoConselho();const por=ORG_TIPOS.map(t=>[t,orgs.filter(o=>o.tipo===t)]).filter(([,l])=>l.length);
@@ -715,6 +723,10 @@ function telaRelatorios(){const r=calcRel();const mx=Math.max(1,...Object.values
 /* ---------- Configurações ---------- */
 function telaConfig(){const c=Cx();return `<div class="row" style="justify-content:space-between"><h1>Configurações do Conselho</h1><button class="btn sm" data-act="sair">${ic('out',18)} Sair do sistema</button></div>
  <div class="row"><button class="btn sm" data-act="escala">${ic('folder',18)} Escala de plantão</button><button class="btn sm" data-act="ir" data-v="relatorios">${ic('chart',18)} Meu relatório</button><button class="btn sm" data-act="meusAcessos">${ic('lock',18)} Meus acessos</button><button class="btn sm" data-act="trocarSenha">Trocar minha senha</button></div>
+ <div class="card stack"><h2>Minha assinatura eletrônica</h2>
+  ${userAt()?.assinatura?`<div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center"><img src="${userAt().assinatura}" alt="Sua assinatura" style="max-height:90px;max-width:100%"></div>`:'<p class="mut" style="margin:0">Você ainda não cadastrou sua assinatura.</p>'}
+  <p class="small mut" style="margin:0">Faça sua assinatura com o dedo (celular) ou com o mouse (computador). Ela só é usada quando você toca em "Assinar eletronicamente" num documento, e fica registrada com data, hora e código de verificação.</p>
+  <button class="btn ${userAt()?.assinatura?'':'pri'} sm" style="align-self:flex-start" data-act="minhaAssinatura">${userAt()?.assinatura?'Refazer minha assinatura':'Cadastrar minha assinatura'}</button></div>
  <div class="card stack"><h2>Meu cadastro</h2>
   <div class="grid2"><div><span class="small mut">Nome completo</span><br><b>${esc(userAt()?.nome||'')}</b><br><span class="small mut">${ic('lock',12)} Só o administrador pode alterar o nome.</span></div><div><span class="small mut">CPF</span><br><b>${esc(userAt()?.cpf||'')}</b></div></div>
   <form data-form="meuEmail" class="row" style="align-items:flex-end"><label class="f" style="flex:1 1 220px">E-mail<input type="email" name="email" value="${esc(userAt()?.email||'')}"></label><button class="btn sm">Salvar e-mail</button></form>
@@ -764,19 +776,36 @@ const ACT={
   <div class="row"><button class="btn pri" data-act="locWhats">Abrir no WhatsApp</button><button class="btn" data-act="locCopiar">Copiar mensagem</button></div>
   <p class="small mut" style="margin:0">Ligar: <a href="tel:${esc(digitos(e.local||e.geral))}">${esc(e.local||e.geral)}</a></p>`)},
  locGPS:()=>{const r=$('#locRes');try{navigator.geolocation.getCurrentPosition(p=>{S.locLink=`https://maps.google.com/?q=${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`;r.textContent='Localização incluída: '+S.locLink},()=>{r.textContent='O aparelho não liberou a localização aqui. Escreva o endereço no campo acima.'},{timeout:8000})}catch(e){r.textContent='Localização indisponível. Escreva o endereço no campo acima.'}},
- locWhats:()=>{const m=msgApoio();const e=S.emgAtual;const n=digitos(e.local);const alvo=n.length>=10?'55'+n.replace(/^55/,''):'';$('#locRes').innerHTML=`<a class="btn pri" href="https://wa.me/${alvo}?text=${encodeURIComponent(m)}" target="_blank" rel="noopener">Toque aqui para enviar</a>`},
- locCopiar:async()=>{try{await navigator.clipboard.writeText(msgApoio());toast('Mensagem copiada.')}catch(e){$('#locRes').textContent=msgApoio()}},
+ locWhats:()=>{const m=msgApoio();const e=S.emgAtual;registrarAlerta(e?.id,'localizacao',$('#locTxt')?.value||'');const n=digitos(e.local);const alvo=n.length>=10?'55'+n.replace(/^55/,''):'';$('#locRes').innerHTML=`<a class="btn pri" href="https://wa.me/${alvo}?text=${encodeURIComponent(m)}" target="_blank" rel="noopener">Toque aqui para enviar</a>`},
+ locCopiar:async()=>{registrarAlerta(S.emgAtual?.id,'localizacao',$('#locTxt')?.value||'');try{await navigator.clipboard.writeText(msgApoio());toast('Mensagem copiada.')}catch(e){$('#locRes').textContent=msgApoio()}},
  filtro:t=>{S.filtro=t.dataset.v;render()},
  tipoAt:t=>{const ped=t.value==='pedido';$('#boxPedido').hidden=!ped;$('#boxDenunciado').hidden=ped;if($('#boxDocs'))$('#boxDocs').hidden=ped;$('#boxOrigem').hidden=ped;document.querySelectorAll('[data-grupo]').forEach(l=>{l.style.order=(l.dataset.grupo==='pedido')===ped?0:1})},
  origem:t=>{},
  abrirCaso:t=>{S.casoId=t.dataset.id;S.tab=t.dataset.tab||'resumo';S.cofreAberto=null;const x=casoAtual();if(x){logC(x,'Abriu a pasta do caso');salvar()}go('caso')},
  tab:t=>{S.tab=t.dataset.v;render();guardarLugar();salvar()},
  voltarCaso:()=>{S.view='caso';S.tab='docs';render()},
+ docAssinar:()=>assinarDoc(),
+ docTirarAss:()=>tirarAssinaturas(),
+ docEnviar:()=>modalEnviar(),
+ marcarEnviado:()=>{const x=casoAtual();const d=x?.documentos.find(z=>z.id===S.docId);const enc=(x?.encaminhamentos||[]).find(e=>e.docId===d?.id);if(!enc)return;enc.enviadoEm=agora();enc.status=enc.status==='atendido'||enc.status==='recebido'?enc.status:'enviado';logC(x,`Enviou o ofício ${enc.oficioNum} a ${enc.orgaoNome}`);salvar();modal('');toast('Registrado como enviado. O prazo de resposta continua sendo acompanhado.')},
+ minhaAssinatura:()=>abrirPadAssinatura(),
+ assLimpar:()=>{const cv=$('#assPad');if(cv){cv.getContext('2d').clearRect(0,0,cv.width,cv.height);S.assVazio=true}},
+ assSalvar:()=>{const cv=$('#assPad');if(!cv||S.assVazio)return toast('Faça a sua assinatura no quadro.');const img=recortarAssinatura(cv);if(!img)return toast('Faça a sua assinatura no quadro.');const u=userAt();u.assinatura=img;u.assinaturaEm=agora();logG('Cadastrou a assinatura eletrônica',u.nome);salvar();modal('');render();toast('Assinatura salva.')},
+ compartilhar:()=>{const x=casoAtual(),u=userAt();if(!x||x.donoId!==u.id)return;const ja=(x.compart||[]).filter(z=>z.status==='pendente'||z.status==='aceito').map(z=>z.userId);
+  const L=DB.users.filter(z=>z.conselhoId===u.conselhoId&&z.id!==u.id&&!ja.includes(z.id)&&!z.bloqueado);
+  modal(`<h2>Compartilhar o caso ${esc(x.numero)}</h2><p class="small mut" style="margin:0">O colega vê só este caso, não os seus outros casos. Ele precisa aceitar no acesso dele. O nome dele entra na assinatura dos ofícios e do relatório.</p>
+   ${L.length?`<div class="list">${L.map(z=>`<a href="#" data-act="enviarCompart" data-id="${z.id}"><span><b>${esc(z.nome)}</b></span><span class="tag">Compartilhar</span></a>`).join('')}</div>`:'<p class="mut" style="margin:0">Nenhum colega com acesso neste aparelho. Cada conselheiro precisa ter feito o primeiro acesso no app.</p>'}
+   <p class="small mut" style="margin:0">Nesta versão, o colega vê o pedido quando entrar no app neste mesmo aparelho. Entre aparelhos diferentes, depende do servidor.</p><button class="btn ghost" data-act="fechar">Fechar</button>`)},
+ enviarCompart:t=>{const x=casoAtual();x.compart=(x.compart||[]).filter(z=>z.userId!==t.dataset.id);x.compart.push({userId:t.dataset.id,status:'pendente',por:S.sess.userId,em:agora()});logC(x,'Pediu para compartilhar o caso com '+nomeUser(t.dataset.id));salvar();modal('');render();toast('Pedido enviado. O colega precisa aceitar no acesso dele.')},
+ aceitarCompart:t=>{const x=DB.casos.find(z=>z.id===t.dataset.id);const s=(x?.compart||[]).find(z=>z.userId===S.sess.userId);if(!s)return;s.status='aceito';s.respEm=agora();x.log.push({data:agora(),nome:userAt().nome,acao:'Aceitou o compartilhamento do caso',aparelho:aparelho()});salvar();S.casoId=x.id;S.view='caso';S.tab='guia';render();guardarLugar();toast('Caso compartilhado aceito.')},
+ recusarCompart:t=>{const x=DB.casos.find(z=>z.id===t.dataset.id);const s=(x?.compart||[]).find(z=>z.userId===S.sess.userId);if(!s)return;s.status='recusado';s.respEm=agora();x.log.push({data:agora(),nome:userAt().nome,acao:'Recusou o compartilhamento do caso',aparelho:aparelho()});salvar();render()},
+ pararCompart:t=>{const x=casoAtual();const s=(x?.compart||[]).find(z=>z.userId===t.dataset.id);if(!s)return;confirmar('Parar de compartilhar',nomeUser(s.userId)+' deixa de ver este caso. As assinaturas já feitas continuam nos documentos.','Parar de compartilhar',()=>{s.status='removido';s.respEm=agora();logC(x,'Parou de compartilhar o caso com '+nomeUser(s.userId));salvar();render()})},
+ cienteAlerta:()=>{const me=S.sess?.userId;alertasAtivos().forEach(a=>{a.cientes=a.cientes||[];if(!a.cientes.includes(me))a.cientes.push(me)});salvar();render()},
  encerrar:()=>confirmar('Encerrar caso','O caso sai da lista de abertos. Os documentos e áudios continuam guardados.','Encerrar',()=>{const x=casoAtual();x.status='encerrado';x.encerradoEm=agora();logC(x,'Encerrou o caso');salvar();render()}),
  reabrir:()=>{const x=casoAtual();x.status='aberto';x.encerradoEm=null;logC(x,'Reabriu o caso');salvar();render()},
  encStatus:t=>{const x=casoAtual();const e=x.encaminhamentos.find(z=>z.id===t.dataset.id);e.status=t.dataset.v;if(t.dataset.v==='recebido')e.recebidoEm=hoje();if(t.dataset.v==='atendido'){e.atendidoEm=hoje();e.recebidoEm=e.recebidoEm||hoje()}logC(x,`Marcou ${e.orgaoNome} como ${t.dataset.v}`);salvar();render()},
  abrirDoc:t=>{S.docId=t.dataset.id;S.preview=false;go('doc')},
- docModo:t=>{guardarDoc();S.preview=t.dataset.v==='1';render()},
+ docModo:t=>{const x=casoAtual();const d=x?.documentos.find(z=>z.id===S.docId);if(t.dataset.v==='0'&&(d?.assinaturas||[]).length){toast('O documento está assinado. Para editar, toque em "Tirar a assinatura eletrônica" primeiro.',5000);return}guardarDoc();S.preview=t.dataset.v==='1';render()},
  docSalvar:()=>{guardarDoc(true);toast('Documento salvo.')},
  docImprimir:()=>{guardarDoc();S.preview=true;render();try{window.print()}catch(e){}toast(DL?'Se a janela de impressão não abrir aqui, use "Baixar para imprimir".':'Se a janela de impressão não abrir, abra o app direto no navegador para imprimir.',5000)},
  docBaixar:async t=>{guardarDoc();const x=casoAtual(),d=x.documentos.find(z=>z.id===S.docId),c=Cx();const html=docCompleto(d,c);const ext='html';
@@ -831,7 +860,7 @@ function bloqueado(){if(DB.bloqAte&&Date.now()<DB.bloqAte){toast('Muitas tentati
 function falhou(msg){DB.falhas=(DB.falhas||0)+1;if(DB.falhas>=5){DB.bloqAte=Date.now()+5*60000;DB.falhas=0;logG('Acesso bloqueado por 5 minutos após 5 senhas erradas','Sistema');toast('5 senhas erradas: acesso bloqueado por 5 minutos neste aparelho.',6000)}else toast(msg+' Tentativa '+DB.falhas+' de 5.');salvar()}
 function addExemplos(c){[['Hospital / UPA','Hospital Municipal'],['CAPS','CAPS'],['Cartório','Cartório de Registro Civil']].forEach(([t,n])=>{if(!DB.orgaos.some(o=>o.conselhoId===c.id&&o.tipo===t))DB.orgaos.push({id:uid(),conselhoId:c.id,tipo:t,nome:n+(c.cidade?' de '+c.cidade:''),endereco:'',telefone:'',email:'',social:'',responsaveis:[],exemplo:true})})}
 function gerarCodigo(cidade){return norm(cidade).replace(/[^a-z]/g,'').slice(0,8).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase()}
-function guardarDoc(log){const x=casoAtual();const d=x?.documentos.find(z=>z.id===S.docId);const el=$('#docCorpo');if(d&&el&&!S.preview){d.html=el.innerHTML;d.atualizado=agora();if(log)logC(x,'Editou '+d.titulo);salvar()}}
+function guardarDoc(log){const x=casoAtual();const d=x?.documentos.find(z=>z.id===S.docId);const el=$('#docCorpo');if(d&&el&&!S.preview&&!(d.assinaturas||[]).length){d.html=el.innerHTML;d.atualizado=agora();if(log)logC(x,'Editou '+d.titulo);salvar()}}
 function docCompleto(d,c){return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(d.titulo)}</title><style>body{font:15px/1.6 "Times New Roman",serif;max-width:794px;margin:24px auto;padding:0 40px;color:#111}.tb{text-align:center;border-bottom:2px solid #17305E;padding-bottom:10px;margin-bottom:22px}.tb img{max-width:100%;max-height:90px}.tb div{font:12px Arial,sans-serif;color:#333;margin-top:6px}p{margin:0 0 10px}</style></head><body>${cabecalho(c)}${d.html}<p style="margin-top:30px;font:10px Arial,sans-serif;color:#666;text-align:right">Gerado por Rede Protege · RCMsistemas</p></body></html>`}
 function relatorioMensalDoc(){const r=calcRel(),c=Cx(),u=userAt();
  const html=`<p style="text-align:center"><b>RELATÓRIO DE ATENDIMENTOS DO CONSELHEIRO TUTELAR</b></p><p><b>Conselheiro(a):</b> ${esc(u.nome)}<br><b>Período:</b> ${fData(r.de)} a ${fData(r.ate)}</p>
@@ -865,7 +894,7 @@ function preencherNovo(d){const f=document.querySelector('[data-form="novo"]');i
 function guardarLugar(){const u=userAt();if(!u||S.sess?.tipo!=='cons')return;DB.lugar=DB.lugar||{};DB.lugar[u.id]={view:S.view,casoId:S.casoId,tab:S.tab,docId:S.docId}}
 function irParaLugar(){const u=userAt();const l=DB.lugar?.[u?.id];
  if(l&&l.view&&!['capa','login','ativar','setup','adminLogin','admin'].includes(l.view)){
-  if((l.view==='caso'||l.view==='doc')&&!DB.casos.some(x=>x.id===l.casoId&&x.donoId===u.id))return go('inicio');
+  if((l.view==='caso'||l.view==='doc')&&!DB.casos.some(x=>x.id===l.casoId&&temAcesso(x,u.id)))return go('inicio');
   Object.assign(S,{casoId:l.casoId,tab:l.tab||'guia',docId:l.docId,preview:false});go(l.view);if(l.view!=='inicio')toast('Continuando de onde você parou.');return}
  go('inicio')}
 
@@ -1262,6 +1291,80 @@ function montarSintese(x){const v=x.vitimas?.[0]||{};const ini=iniciais(v.nome);
 function sincronizarSintese(x){if(!x||!x.sintese)return false;let mud=false;(x.documentos||[]).forEach(d=>{if(d.html&&d.html.includes('[escreva aqui a síntese dos fatos]')){d.html=d.html.split('[escreva aqui a síntese dos fatos]').join(esc(x.sintese));d.atualizado=agora();mud=true}});return mud}
 function garantirSintese(x){if(!x)return false;if(!String(x.sintese||'').trim()&&String(x.relato||'').trim()){x.sintese=montarSintese(x);x.sinteseAuto=x.sintese;logC(x,'Síntese dos fatos montada automaticamente pelo relato');sincronizarSintese(x);return true}return sincronizarSintese(x)}
 
+
+/* ================= Compartilhar caso com colega ================= */
+function nomeUser(id){return DB.users.find(z=>z.id===id)?.nome||'—'}
+function participantes(x){const ids=[x.donoId,...(x.compart||[]).filter(z=>z.status==='aceito').map(z=>z.userId)];return [...new Set(ids)].map(id=>DB.users.find(z=>z.id===id)).filter(Boolean)}
+function blocoCompartilhar(x){const me=S.sess?.userId;const dono=x.donoId===me;const L=(x.compart||[]).filter(z=>z.status!=='recusado'&&z.status!=='removido');
+ return `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">${dono?`<button class="btn sm" data-act="compartilhar">${ic('folder',18)} Compartilhar este caso com um colega</button>`:`<span class="tag">Caso compartilhado com você por ${esc(nomeUser(x.donoId))}</span>`}
+  ${L.map(z=>`<span class="tag ${z.status==='aceito'?'green':'amber'}">${esc(nomeUser(z.userId))} · ${z.status==='aceito'?'no caso':'aguardando aceitar'}${dono?` <a href="#" data-act="pararCompart" data-id="${z.userId}" style="margin-left:6px">remover</a>`:''}</span>`).join('')}</div>`}
+function convitesCompart(){const me=S.sess?.userId;if(!me)return '';const L=DB.casos.filter(x=>(x.compart||[]).some(z=>z.userId===me&&z.status==='pendente'));if(!L.length)return '';
+ return L.map(x=>`<div class="card stack" style="border:2px solid var(--navy);margin-bottom:12px"><b>${esc(nomeUser(x.donoId))} quer compartilhar o caso ${esc(x.numero)} com você.</b><span class="small mut">Ao aceitar, você vê só este caso (não os outros casos do colega) e o seu nome entra na assinatura dos ofícios e do relatório.</span>
+  <div class="row"><button class="btn pri sm" data-act="aceitarCompart" data-id="${x.id}">Aceitar</button><button class="btn sm" data-act="recusarCompart" data-id="${x.id}">Recusar</button></div></div>`).join('')}
+
+/* ================= Pedido de reforço: aviso para todos ================= */
+function registrarAlerta(emgId,tipo,local){const c=Cx();const e=c.emerg?.find(z=>z.id===emgId);DB.alertas=DB.alertas||[];
+ const u=S.sess?.tipo==='cons'?userAt():null;const pl=plantaoInfo(hoje());const quem=u?u.nome:(pl?.nome?'Plantonista de hoje: '+pl.nome:'Conselho (pela tela de entrada)');
+ const ult=DB.alertas.filter(a=>a.conselhoId===c.id&&a.emgId===emgId).pop();if(ult&&Date.now()-Date.parse(ult.em)<60000&&ult.tipo===tipo)return;
+ DB.alertas.push({id:uid(),conselhoId:c.id,emgId,orgao:e?.nome||'Reforço',tipo,local:local||'',quem,userId:u?.id||null,em:new Date().toISOString(),cientes:u?[u.id]:[]});
+ if(DB.alertas.length>300)DB.alertas=DB.alertas.slice(-300);salvar();if(S.view==='capa')setTimeout(render,50)}
+function alertasAtivos(){const c=Cx();return (DB.alertas||[]).filter(a=>a.conselhoId===c?.id&&Date.now()-Date.parse(a.em)<12*3600000)}
+function bannerAlertas(capa){const me=S.sess?.userId;const L=alertasAtivos().filter(a=>capa||!(a.cientes||[]).includes(me));if(!L.length)return '';
+ return `<div style="background:#c62828;color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:14px;box-shadow:0 4px 14px rgba(198,40,40,.35)">
+  <div style="font-weight:800;font-size:17px">${ic('tel',20,'#fff')} PEDIDO DE REFORÇO DE SEGURANÇA</div>
+  ${L.slice(-3).reverse().map(a=>{const d=new Date(a.em);return `<div style="margin-top:6px">${esc(a.quem)} ${a.tipo==='ligacao'?'ligou para':'enviou localização para'} <b>${esc(a.orgao)}</b> às ${pad(d.getHours())}:${pad(d.getMinutes())}${d.toDateString()!==new Date().toDateString()?' de '+pad(d.getDate())+'/'+pad(d.getMonth()+1):''}${a.local?' · Local: '+esc(a.local):''}</div>`}).join('')}
+  ${capa?'':`<button class="btn sm" style="margin-top:10px;background:#fff;color:#c62828;font-weight:700" data-act="cienteAlerta">Estou ciente</button>`}
+  <div class="small" style="opacity:.9;margin-top:6px">${capa?'Aviso de pedidos das últimas 12 horas.':'Aparece para todos os conselheiros que entram no app neste aparelho.'}</div></div>`}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-emg]');if(a)registrarAlerta(a.dataset.emg,'ligacao','')},true);
+
+/* ================= Assinatura eletrônica ================= */
+function blocoAssinaturas(x,c){return `<div class="assinaturas" style="margin-top:36px;display:flex;flex-wrap:wrap;justify-content:center;gap:28px 48px">${participantes(x).map(u=>assDiv(u,c)).join('')}</div>`}
+function assDiv(u,c){return `<div class="ass" data-uid="${u.id}" style="text-align:center;min-width:240px"><div class="ass-img" style="min-height:64px;display:flex;align-items:flex-end;justify-content:center"></div><span style="display:inline-block;width:260px;border-top:1px solid #000"></span><br><b>${esc(u.nome)}</b><br>Conselheiro(a) Tutelar – ${esc(c.cidade)}-${esc(c.uf)}<div class="ass-info" style="font:11px Arial,sans-serif;color:#444"></div></div>`}
+function prepararAssinaturas(tpl,x,c){let cont=tpl.querySelector('.assinaturas');
+ if(!cont){const sp=[...tpl.querySelectorAll('span')].reverse().find(z=>(z.getAttribute('style')||'').includes('border-top:1px solid #000'));
+  cont=document.createElement('div');cont.className='assinaturas';cont.setAttribute('style','margin-top:36px;display:flex;flex-wrap:wrap;justify-content:center;gap:28px 48px');
+  if(sp&&sp.parentElement){const pp=sp.parentElement;let n=sp;while(n){const nx=n.nextSibling;n.remove();n=nx}while(pp.lastChild&&pp.lastChild.nodeName==='BR')pp.lastChild.remove();pp.after(cont);if(!pp.textContent.trim())pp.remove()}else tpl.appendChild(cont)}
+ participantes(x).forEach(u=>{if(!cont.querySelector(`.ass[data-uid="${u.id}"]`))cont.insertAdjacentHTML('beforeend',assDiv(u,c))});return cont}
+async function codigoDoc(html,uidv,em){const t=document.createElement('div');t.innerHTML=html;t.querySelectorAll('.ass-img,.ass-info').forEach(z=>z.innerHTML='');const h=await shaBlob(new Blob([t.textContent+'|'+uidv+'|'+em]));return h.slice(0,10).toUpperCase()}
+async function assinarDoc(){const x=casoAtual();const d=x?.documentos.find(z=>z.id===S.docId);const u=userAt();const c=Cx();if(!d||!u)return;
+ if(!u.assinatura){toast('Cadastre primeiro a sua assinatura em Configurações → Minha assinatura.',5000);return ACT.minhaAssinatura()}
+ if(!participantes(x).some(z=>z.id===u.id))return toast('Só os conselheiros do caso podem assinar.');
+ guardarDoc();const tpl=document.createElement('div');tpl.innerHTML=d.html;const cont=prepararAssinaturas(tpl,x,c);const el=cont.querySelector(`.ass[data-uid="${u.id}"]`);
+ const em=new Date();const cod=await codigoDoc(tpl.innerHTML,u.id,em.toISOString());
+ el.querySelector('.ass-img').innerHTML=`<img src="${u.assinatura}" alt="Assinatura de ${esc(u.nome)}" style="max-height:64px;max-width:240px">`;
+ el.querySelector('.ass-info').innerHTML=`Assinado eletronicamente em ${pad(em.getDate())}/${pad(em.getMonth()+1)}/${em.getFullYear()} às ${pad(em.getHours())}:${pad(em.getMinutes())} · Código ${cod}`;
+ d.html=tpl.innerHTML;d.assinaturas=(d.assinaturas||[]).filter(a=>a.userId!==u.id);d.assinaturas.push({userId:u.id,nome:u.nome,em:em.toISOString(),codigo:cod});d.atualizado=agora();
+ logC(x,`Assinou eletronicamente: ${d.titulo} (código ${cod})`);salvar();S.preview=true;render();toast('Documento assinado.')}
+function tirarAssinaturas(){const x=casoAtual();const d=x?.documentos.find(z=>z.id===S.docId);if(!d)return;
+ confirmar('Tirar a assinatura eletrônica','As assinaturas eletrônicas saem deste documento e ele volta a ficar editável. O registro de que foi assinado continua no histórico do caso.','Tirar a assinatura',()=>{const tpl=document.createElement('div');tpl.innerHTML=d.html;tpl.querySelectorAll('.ass-img,.ass-info').forEach(z=>z.innerHTML='');d.html=tpl.innerHTML;
+  logC(x,`Tirou a assinatura eletrônica: ${d.titulo}`);d.assinaturas=[];d.atualizado=agora();salvar();S.preview=false;render();toast('Assinatura retirada. Pode editar ou imprimir para assinar à mão.')})}
+function abrirPadAssinatura(){modal(`<h2>Minha assinatura</h2><p class="small mut" style="margin:0">Assine dentro do quadro com o dedo ou com o mouse.</p>
+ <canvas id="assPad" style="width:100%;height:200px;background:#fff;border:2px dashed #90a4c8;border-radius:12px;touch-action:none"></canvas>
+ <div class="row" style="justify-content:space-between"><button class="btn sm" data-act="assLimpar">Limpar</button><div class="row"><button class="btn sm" data-act="fechar">Cancelar</button><button class="btn pri sm" data-act="assSalvar">Salvar assinatura</button></div></div>`);
+ setTimeout(()=>{const cv=$('#assPad');if(!cv)return;const r=cv.getBoundingClientRect();const k=window.devicePixelRatio||1;cv.width=r.width*k;cv.height=r.height*k;const g=cv.getContext('2d');g.scale(k,k);g.lineWidth=2.6;g.lineCap='round';g.lineJoin='round';g.strokeStyle='#0b1f4d';
+  let on=false;S.assVazio=true;const pt=ev=>{const b=cv.getBoundingClientRect();return [ev.clientX-b.left,ev.clientY-b.top]};
+  cv.onpointerdown=ev=>{on=true;cv.setPointerCapture(ev.pointerId);const [a,b]=pt(ev);g.beginPath();g.moveTo(a,b)};
+  cv.onpointermove=ev=>{if(!on)return;const [a,b]=pt(ev);g.lineTo(a,b);g.stroke();S.assVazio=false};
+  cv.onpointerup=cv.onpointercancel=()=>{on=false}},60)}
+function recortarAssinatura(cv){const g=cv.getContext('2d');const {width:w,height:h}=cv;const d=g.getImageData(0,0,w,h).data;let x0=w,y0=h,x1=0,y1=0;
+ for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){if(d[(y*w+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+ if(x1<=x0)return null;const m=8;x0=Math.max(0,x0-m);y0=Math.max(0,y0-m);x1=Math.min(w,x1+m);y1=Math.min(h,y1+m);
+ const o=document.createElement('canvas');o.width=x1-x0;o.height=y1-y0;o.getContext('2d').drawImage(cv,x0,y0,o.width,o.height,0,0,o.width,o.height);return o.toDataURL('image/png')}
+
+/* ================= Enviar ofício ao órgão ================= */
+function modalEnviar(){const x=casoAtual();const d=x?.documentos.find(z=>z.id===S.docId);if(!d)return;const c=Cx();
+ const enc=(x.encaminhamentos||[]).find(e=>e.docId===d.id);const o=enc&&DB.orgaos.find(z=>z.id===enc.orgaoId);
+ const num=enc?.oficioNum||'';const msg=`${c.nome} de ${c.cidade}-${c.uf} encaminha o Ofício nº ${num}${o?' a(o) '+o.nome:''}. Segue o documento em PDF, em anexo. Pedimos a confirmação de recebimento. Contato do Conselho: ${c.telefone||''}.`;
+ const zap=o&&digitos(o.telefone||'');const zapN=zap&&zap.length>=10?'55'+zap.replace(/^55/,''):'';
+ modal(`<h2>Enviar ao órgão</h2><p class="mut" style="margin:0">${o?`<b>${esc(o.nome)}</b>${o.endereco?'<br>'+esc(o.endereco):''}`:'Este documento não está ligado a um órgão cadastrado.'}</p>
+  ${(d.assinaturas||[]).length?'':'<div class="note" style="margin:0;background:#fff8e1">O documento ainda não está assinado. Assine antes de enviar.</div>'}
+  <ol class="small" style="margin:0;padding-left:18px"><li><b>Salve em PDF:</b> toque em "Salvar em PDF" e, na janela que abrir, escolha <b>Salvar como PDF</b>.</li><li><b>Envie:</b> abra o WhatsApp ou o e-mail do órgão (a mensagem já vai pronta) e anexe o PDF salvo.</li><li>Depois toque em <b>Marcar como enviado</b>.</li></ol>
+  <div class="stack" style="gap:8px"><button class="btn pri" data-act="docImprimir">Salvar em PDF</button>
+  ${zapN?`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${zapN}?text=${encodeURIComponent(msg)}">Abrir o WhatsApp do órgão</a>`:''}
+  ${o?.email?`<a class="btn" href="mailto:${esc(o.email)}?subject=${encodeURIComponent('Ofício nº '+num+' – '+c.nome+' de '+c.cidade)}&body=${encodeURIComponent(msg)}">Abrir o e-mail do órgão</a>`:''}
+  ${o&&!zapN&&!o.email?'<p class="small mut" style="margin:0">Este órgão não tem WhatsApp nem e-mail cadastrado. Cadastre em Rede de proteção, ou entregue em mãos.</p>':''}
+  ${enc?`<button class="btn" data-act="marcarEnviado">Marcar como enviado</button>`:''}<button class="btn ghost" data-act="fechar">Fechar</button></div>`)}
+
 /* ================= Formulários ================= */
 function lerNovo(){const f=document.querySelector('[data-form="novo"]');if(!f)return S.novo||{};const o={};new FormData(f).forEach((v,k)=>{if(k==='tipos'){(o.tipos=o.tipos||[]).push(v)}else o[k]=v});return o}
 const FORM={
@@ -1355,7 +1458,8 @@ document.addEventListener('keydown',e=>{S.ultimo=Date.now();if(e.key==='Escape'&
  if(!DB.licencas){DB.licencas=DB.conselhos.filter(c=>c.codigo).map(c=>({id:uid(),codigo:c.codigo,conselhoId:c.id,comprador:'Demonstração (uso livre)',validade:somaDias(hoje(),365),status:'ativa',demo:true,userId:null}));DB.users.forEach(u=>{const l=DB.licencas.find(z=>z.conselhoId===u.conselhoId);if(l&&!u.licencaId)u.licencaId=l.id})}
  DB.escalasExcluidas=DB.escalasExcluidas||{};DB.escalas=DB.escalas||{};DB.rascunhos=DB.rascunhos||{};DB.lugar=DB.lugar||{};DB.cfg=DB.cfg||{};
  if(!DB.v3){DB.conselhos.forEach(addExemplos);DB.v2=DB.v3=true}
- DB.audiosPend=DB.audiosPend||{};
+ DB.audiosPend=DB.audiosPend||{};DB.alertas=DB.alertas||[];
+ (DB.users||[]).forEach(z=>{if(/^ricardo\s+teste$/i.test(String(z.nome||'').trim())){z.nome='Ricardo Costa Monteiro';z.nomeCorrigidoEm=agora()}});
  (DB.casos||[]).forEach(x=>{try{garantirSintese(x)}catch(e){}if(x.denunciante)x.denunciante=null;(x.audios||[]).forEach(a=>{if(x.tipoAt!=='pedido'&&a.quem==='denunciante')a.cofre=true})});
  Object.values(DB.rascunhos||{}).forEach(r=>{if(r&&r.dados){delete r.dados.dn_nome;delete r.dados.dn_contato}});
  DB.conselhos.forEach(c=>{if(c.logo==null&&c.codigo==='CURUCA-2026')c.logo=LOGO_DEF;if(c.emblema==null&&c.codigo==='CURUCA-2026')c.emblema=EMB_DEF});
