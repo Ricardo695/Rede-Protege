@@ -544,7 +544,7 @@ function tabResumo(x){const v=x.vitimas[0]||{},r=x.responsavel||{},d=x.denunciad
  <div class="row"><button class="btn pri">Salvar alterações</button>${x.status==='aberto'?'<button type="button" class="btn" data-act="encerrar">Encerrar caso</button>':'<button type="button" class="btn" data-act="reabrir">Reabrir caso</button>'}</div>
  </form>`}
 
-function tabRelato(x){const vis=x.audios.filter(a=>!a.cofre),cof=x.audios.filter(a=>a.cofre);
+function tabRelato(x){if(garantirSintese(x))salvar();const vis=x.audios.filter(a=>!a.cofre),cof=x.audios.filter(a=>a.cofre);
  return `<form data-form="relato" class="card stack"><h2>Relato</h2>
   <textarea name="relato" id="relatoCaso" rows="10">${esc(x.relato)}</textarea>
   <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">
@@ -556,7 +556,8 @@ function tabRelato(x){const vis=x.audios.filter(a=>!a.cofre),cof=x.audios.filter
   <p class="small" id="vozInterim" style="margin:0;font-style:italic;color:var(--navy2)"></p>
   <p class="small mut" id="vozStatus" style="margin:0">Para a fala virar texto precisa de internet. Sem internet, o áudio fica gravado e você digita depois. A gravação entra nos áudios do caso com selo digital; a do denunciante vai para o cofre.</p>
   <div id="sitSugestao"></div>
-  <label class="f">Síntese dos fatos <span class="h">Texto curto que vai para o ofício. Escreva, ou peça à IA uma sugestão para revisar.</span><textarea name="sintese" rows="5">${esc(x.sintese)}</textarea></label>
+  <label class="f">Síntese dos fatos <span class="h">Já vem pronta, montada pelo relato. Confira e corrija o que for preciso: é este texto que vai para os ofícios e o relatório.</span><textarea name="sintese" rows="5">${esc(x.sintese)}</textarea></label>
+  <button type="button" class="btn sm" style="align-self:flex-start" data-act="refazerSintese">${ic('check',16)} Montar a síntese de novo pelo relato</button>
   ${IA?`<button type="button" class="btn" data-act="analisarIA">${ic('shield',18)} Sugerir síntese e artigos com IA (dados pessoais protegidos)</button>`:'<p class="small mut" style="margin:0">A sugestão da IA aparece quando o app está aberto no Claude.</p>'}
   <div id="iaRes"></div>
  </form>
@@ -784,6 +785,9 @@ const ACT={
  voz:t=>{VOZ.on?vozParar():vozIniciar(t.dataset.alvo)},
  sugerirSit:()=>sugerirSituacao(),
  sugerirSitCaso:()=>sugerirSituacaoCaso(),
+ refazerSintese:()=>{const x=casoAtual();const fr=document.querySelector('form[data-form="relato"]');if(!x||!fr)return;x.relato=fr.relato.value;if(!x.relato.trim())return toast('Escreva ou grave o relato primeiro.');
+  const fazer=()=>{x.sintese=montarSintese(x);x.sinteseAuto=x.sintese;logC(x,'Montou a síntese de novo pelo relato');sincronizarSintese(x);salvar();render();toast('Síntese montada. Confira e corrija se precisar.')};
+  if(fr.sintese.value.trim())confirmar('Montar a síntese de novo','A síntese atual será trocada por uma nova, montada pelo relato. Os ofícios já gerados não mudam.','Montar de novo',fazer);else fazer()},
  aplicarSitCaso:()=>aplicarSituacaoCaso(),
  verificarSelo:async t=>{const x=casoAtual();const a=x.audios.find(z=>z.id===t.dataset.id);const b=await idbGet('blobs',a.id);if(!b)return toast('Arquivo do áudio não encontrado neste aparelho.');const h=await shaBlob(b);toast(h===a.hash?'Selo conferido: o áudio está íntegro, sem alteração.':'ATENÇÃO: o selo não confere. O arquivo foi alterado.',5000)},
  salvarTransc:t=>{const x=casoAtual();const a=x.audios.find(z=>z.id===t.dataset.id);a.transcricao=document.querySelector(`[data-transc="${a.id}"]`).value;logC(x,'Salvou transcrição de áudio');salvar();toast('Transcrição salva.')},
@@ -844,7 +848,7 @@ function aplicarResumo(f,x){const g=n=>f[n]?.value||'';Object.assign(x.vitimas[0
 const AUTOSAVE={
  novo:f=>{const u=userAt();if(!u)return;DB.rascunhos=DB.rascunhos||{};DB.rascunhos[u.id]={dados:lerNovo(),em:agora()};salvar();marcarSalvo()},
  resumo:f=>{const x=casoAtual();if(!x)return;aplicarResumo(f,x);salvar();marcarSalvo()},
- relato:f=>{const x=casoAtual();if(!x)return;x.relato=f.relato.value;x.sintese=f.sintese.value;salvar();marcarSalvo()},
+ relato:f=>{const x=casoAtual();if(!x)return;x.relato=f.relato.value;x.sintese=f.sintese.value;sincronizarSintese(x);salvar();marcarSalvo()},
  atendimento:f=>{const x=casoAtual();if(!x)return;x.rascunhoAt=f.desc.value;salvar();marcarSalvo()},
  escala:f=>{const c=Cx(),m=S.escMes;const e=escalaDe(c,m);if(!e)return;e.rascunhoDias=guardarEscalaForm();salvar()}
 };
@@ -1203,7 +1207,23 @@ function sugerirSituacaoCaso(){const x=casoAtual();const ta=$('#relatoCaso');con
 function aplicarSituacaoCaso(){const x=casoAtual();if(!x)return;const fr=document.querySelector('form[data-form="relato"]');if(fr){x.relato=fr.relato.value;x.sintese=fr.sintese.value}
  const novos=[...document.querySelectorAll('input[name=sitSug]:checked')].map(i=>i.value).filter(k=>!x.tipos.includes(k));
  if(!novos.length){toast('Nenhuma situação nova para aplicar.');return}
- x.tipos=[...x.tipos,...novos];logC(x,'Aplicou situações sugeridas pelo relato: '+novos.map(k=>TIPOS[k].n).join(', '));salvar();S.tab='guia';render();guardarLugar();toast('Situação aplicada. Veja "Como agir" para este caso.',4500)}
+ x.tipos=[...x.tipos,...novos];if(x.sinteseAuto===x.sintese){x.sintese=''}garantirSintese(x);x.sinteseAuto=x.sintese;logC(x,'Aplicou situações sugeridas pelo relato: '+novos.map(k=>TIPOS[k].n).join(', '));salvar();S.tab='guia';render();guardarLugar();toast('Situação aplicada. Veja "Como agir" para este caso.',4500)}
+
+
+/* ================= Síntese dos fatos (montada pelo app, sempre editável) ================= */
+function montarSintese(x){const v=x.vitimas?.[0]||{};const ini=iniciais(v.nome);const idade=idadeDe(v.nascimento,v.idade);
+ const adol=idade!=null&&idade>=12;const quem=(adol?'o(a) adolescente ':'a criança ')+(v.nome?ini:'')+(idade!=null?`, de ${idade} ano${idade===1?'':'s'}`:'');
+ const d=new Date(x.criado||Date.now());const data=pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear();
+ const sit=(x.tipos||[]).map(t=>TIPOS[t]?.n).filter(Boolean).map(n=>n.replace(/\s*\(.*?\)\s*/g,' ').replace(/\s*\/\s*/g,'/').trim().toLowerCase());
+ const sitTxt=sit.length?(sit.length>1?sit.slice(0,-1).join(', ')+' e '+sit[sit.length-1]:sit[0]):'';
+ let rel=String(x.relato||'').replace(/\s+/g,' ').trim();
+ if(v.nome){const nomes=[v.nome.trim(),...v.nome.trim().split(/\s+/).filter(p=>p.length>3)];nomes.forEach(n=>{rel=rel.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),ini)})}
+ if(rel&&!/[.!?]$/.test(rel))rel+='.';
+ if(x.tipoAt==='pedido'){return `Em ${data}, compareceu a este Conselho Tutelar a família ${v.nome?'d'+(adol?'o(a) adolescente ':'a criança ')+ini+(idade!=null?`, de ${idade} ano${idade===1?'':'s'}`:''):''}, solicitando ${x.servico?x.servico.replace(/[.]$/,''):'apoio para acesso a serviço público'}${sitTxt?` (${sitTxt})`:''}.${rel?' Conforme relatado: '+rel:''}`.replace(/\s+/g,' ').trim()}
+ const como={presencial:'por atendimento presencial',telefone:'por contato telefônico',anonima:'por meio de denúncia anônima',outro:'por encaminhamento de órgão da rede'}[x.origem]||'';
+ return `Em ${data}, este Conselho Tutelar recebeu notícia, ${como}, de possível situação de ${sitTxt||'violação de direitos'} envolvendo ${quem}.${rel?' Conforme relatado: '+rel:''}`.replace(/\s+/g,' ').trim()}
+function sincronizarSintese(x){if(!x||!x.sintese)return false;let mud=false;(x.documentos||[]).forEach(d=>{if(d.html&&d.html.includes('[escreva aqui a síntese dos fatos]')){d.html=d.html.split('[escreva aqui a síntese dos fatos]').join(esc(x.sintese));d.atualizado=agora();mud=true}});return mud}
+function garantirSintese(x){if(!x)return false;if(!String(x.sintese||'').trim()&&String(x.relato||'').trim()){x.sintese=montarSintese(x);x.sinteseAuto=x.sintese;logC(x,'Síntese dos fatos montada automaticamente pelo relato');sincronizarSintese(x);return true}return sincronizarSintese(x)}
 
 /* ================= Formulários ================= */
 function lerNovo(){const f=document.querySelector('[data-form="novo"]');if(!f)return S.novo||{};const o={};new FormData(f).forEach((v,k)=>{if(k==='tipos'){(o.tipos=o.tipos||[]).push(v)}else o[k]=v});return o}
@@ -1227,10 +1247,10 @@ const FORM={
    tipos:o.tipos||[],relato:o.relato||'',sintese:'',atendimentos:[{data:agora(),descricao:o.tipoAt==='pedido'?'Atendimento inicial: pedido de ajuda da família'+(o.servico?' ('+o.servico+')':''):'Atendimento inicial: '+({presencial:'presencial no Conselho',telefone:'por telefone',anonima:'denúncia anônima',outro:'encaminhamento de órgão'}[o.origem]||''),por:u.nome}],
    audios:[],scans:[],encaminhamentos:[],documentos:[],sipia:{lancado:false,numero:'',data:'',passos:{}},log:[]};
   const pend=(DB.audiosPend||{})[u.id]||[];pend.forEach(a=>{const cofre=x.tipoAt!=='pedido'&&a.quem==='denunciante';x.audios.push(Object.assign({},a,{cofre,transcricao:''}))});if(DB.audiosPend)delete DB.audiosPend[u.id];
-  DB.casos.push(x);logC(x,'Criou o caso');pend.forEach(a=>logC(x,`Gravou o relato em áudio (${{denunciante:'denunciante',responsavel:'responsável/família',outro:'outra pessoa'}[a.quem]||a.quem})${x.tipoAt!=='pedido'&&a.quem==='denunciante'?' – guardado no cofre':''}`));S.novo=null;if(DB.rascunhos)delete DB.rascunhos[u.id];salvar();S.casoId=x.id;S.tab=x.tipos.length?'guia':'resumo';toast('Caso '+x.numero+' criado.');go('caso')},
+  DB.casos.push(x);logC(x,'Criou o caso');garantirSintese(x);pend.forEach(a=>logC(x,`Gravou o relato em áudio (${{denunciante:'denunciante',responsavel:'responsável/família',outro:'outra pessoa'}[a.quem]||a.quem})${x.tipoAt!=='pedido'&&a.quem==='denunciante'?' – guardado no cofre':''}`));S.novo=null;if(DB.rascunhos)delete DB.rascunhos[u.id];salvar();S.casoId=x.id;S.tab=x.tipos.length?'guia':'resumo';toast('Caso '+x.numero+' criado.');go('caso')},
  resumo:f=>{const x=casoAtual();aplicarResumo(f,x);logC(x,'Atualizou cadastros'+(x.denunciado?.nome&&!docsPendentes(x).length?' (documentos do denunciado completos)':''));salvar();toast('Cadastros salvos.');render()},
- relato:f=>{const x=casoAtual();x.relato=f.relato.value;x.sintese=f.sintese.value;logC(x,'Atualizou relato/síntese');salvar();toast('Relato salvo.')},
- encaminhar:f=>{const x=casoAtual(),c=Cx(),u=userAt();const ids=[...f.querySelectorAll('[name=org]:checked')].map(i=>i.value);if(!ids.length)return toast('Escolha pelo menos um órgão.');
+ relato:f=>{const x=casoAtual();x.relato=f.relato.value;x.sintese=f.sintese.value;garantirSintese(x);logC(x,'Atualizou relato/síntese');salvar();render();toast('Relato salvo.')},
+ encaminhar:f=>{const x=casoAtual(),c=Cx(),u=userAt();garantirSintese(x);const ids=[...f.querySelectorAll('[name=org]:checked')].map(i=>i.value);if(!ids.length)return toast('Escolha pelo menos um órgão.');
   const prazo=Math.max(1,Number(f.prazo.value)||c.prazoDias);const ano=new Date().getFullYear();
   ids.forEach(id=>{const o=DB.orgaos.find(z=>z.id===id);c.oficioSeq++;const num=`${String(c.oficioSeq).padStart(3,'0')}/${ano}`;const r=htmlOficio(x,o,num,prazo,c,u,(f.servico?.value||'').trim());
    const d={id:uid(),tipo:'oficio',titulo:`Ofício ${num} – ${o.nome}`,html:r.html,artigos:r.art,criado:agora(),atualizado:agora()};x.documentos.push(d);
@@ -1296,7 +1316,7 @@ document.addEventListener('keydown',e=>{S.ultimo=Date.now();if(e.key==='Escape'&
  DB.escalasExcluidas=DB.escalasExcluidas||{};DB.escalas=DB.escalas||{};DB.rascunhos=DB.rascunhos||{};DB.lugar=DB.lugar||{};DB.cfg=DB.cfg||{};
  if(!DB.v3){DB.conselhos.forEach(addExemplos);DB.v2=DB.v3=true}
  DB.audiosPend=DB.audiosPend||{};
- (DB.casos||[]).forEach(x=>{if(x.denunciante)x.denunciante=null;(x.audios||[]).forEach(a=>{if(x.tipoAt!=='pedido'&&a.quem==='denunciante')a.cofre=true})});
+ (DB.casos||[]).forEach(x=>{try{garantirSintese(x)}catch(e){}if(x.denunciante)x.denunciante=null;(x.audios||[]).forEach(a=>{if(x.tipoAt!=='pedido'&&a.quem==='denunciante')a.cofre=true})});
  Object.values(DB.rascunhos||{}).forEach(r=>{if(r&&r.dados){delete r.dados.dn_nome;delete r.dados.dn_contato}});
  DB.conselhos.forEach(c=>{if(c.logo==null&&c.codigo==='CURUCA-2026')c.logo=LOGO_DEF;if(c.emblema==null&&c.codigo==='CURUCA-2026')c.emblema=EMB_DEF});
  S.view=DB.admin?'capa':'setup';salvar();render();ligarRecursos()})();
