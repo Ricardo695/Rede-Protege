@@ -488,7 +488,7 @@ function telaNovo(){const n=S.novo||(S.novo={});
  </div>
  <div class="card stack"><h2>5. Criança ou adolescente</h2>
   <div class="grid2"><label class="f">Nome<input type="text" name="v_nome" required></label><label class="f">Data de nascimento<input type="date" name="v_nasc"></label>
-  <label class="f">Idade (se não souber a data)<input type="number" name="v_idade" min="0" max="17"></label><label class="f">Escola<input type="text" name="v_escola"></label></div>
+  <label class="f">Idade <span class="h">Calculada pela data de nascimento; pode ser editada.</span><input type="number" name="v_idade" min="0" max="17"></label><label class="f">Escola <span class="h">Onde estuda. Se não estuda, escreva "não estuda".</span><input type="text" name="v_escola"></label></div>
   <label class="f">Endereço<input type="text" name="v_end"></label>
   <div class="grid2"><label class="f">Responsável<input type="text" name="r_nome"></label><label class="f">Parentesco<input type="text" name="r_par" placeholder="Mãe, pai, avó…"></label><label class="f">Contato do responsável<input type="text" name="r_contato"></label></div>
  </div>
@@ -497,7 +497,7 @@ function telaNovo(){const n=S.novo||(S.novo={});
   <label class="f">Endereço<input type="text" name="d_end"></label>
  </div>
  <div class="card stack" id="boxDocs"><h2>7. Documentos da pessoa denunciada</h2><p class="small mut" style="margin:0">Podem ficar para depois: são completados quando o conselheiro atender o denunciado.</p>
-  <details open><summary hidden></summary><div class="grid2" style="margin-top:8px"><label class="f">RG<input type="text" name="d_rg"></label><label class="f">Órgão expedidor<input type="text" name="d_oe"></label><label class="f">Data de nascimento<input type="date" name="d_nasc"></label><label class="f">CPF<input type="text" name="d_cpf"></label></div></details>
+  <details open><summary hidden></summary><div class="grid2" style="margin-top:8px"><label class="f">RG<input type="text" name="d_rg"></label><label class="f">Órgão expedidor<input type="text" name="d_oe"></label><label class="f">Data de nascimento <span class="h" data-idade-info="d_nasc">A idade aparece no quadro 6.</span><input type="date" name="d_nasc"></label><label class="f">CPF<input type="text" name="d_cpf"></label></div></details>
  </div>
  <p class="small mut" id="autoMsg" style="margin:0">Tudo o que você digita é salvo automaticamente. Se precisar sair, continua de onde parou.</p>
  <button class="btn pri" style="min-height:56px">Salvar e abrir a pasta do caso</button>
@@ -1115,6 +1115,16 @@ function ditar(alvo){if(!DITA)return;ditAlvo=alvo;
  DITA.start().catch(e=>{toast(e&&e.code==='not_granted'?'Ditado não autorizado. Continue digitando.':'Não foi possível iniciar o ditado.')})}
 
 
+
+
+/* ---------- Idade automática pela data de nascimento (continua editável) ---------- */
+document.addEventListener('change',e=>{const el=e.target;if(!el||!el.name||!/^(v|d)_nasc$/.test(el.name)||!el.value)return;const f=el.closest('form');if(!f)return;
+ const id=f.querySelector(`[name="${el.name[0]}_idade"]`);const a=idadeDe(el.value,null);if(a==null||isNaN(a))return;
+ if(a<0){toast('A data de nascimento está no futuro. Confira.');return}
+ if(id){id.value=a;id.dispatchEvent(new Event('input',{bubbles:true}))}
+ const info=f.querySelector(`[data-idade-info="${el.name}"]`);if(info)info.textContent=`Idade: ${a} ano${a===1?'':'s'}`;
+ if(el.name==='v_nasc'&&a>=18)toast(`Pela data, a pessoa tem ${a} anos: já não é criança nem adolescente. Confira a data.`,6000);
+ else toast(`Idade calculada: ${a} ano${a===1?'':'s'}. Pode corrigir se precisar.`,3000)});
 
 /* ---------- Quem está falando ---------- */
 const PARENTES=['Mãe','Pai','Padrasto','Madrasta','Avó','Avô','Tia','Tio','Irmã','Irmão'];
