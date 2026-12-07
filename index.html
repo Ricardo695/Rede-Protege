@@ -293,10 +293,12 @@ function confirmar(titulo,texto,okTxt,fn,perigo){S.confirmFn=fn;modal(`<h2>${esc
 /* ================= Armazenamento (no aparelho) ================= */
 let idb=null, memBlobs={}, semDisco=false;
 function abrirIDB(){return new Promise(ok=>{try{const r=indexedDB.open('rede-protege',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv');r.result.createObjectStore('blobs')};r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch(e){ok(null)}})}
-function idbGet(st,k){return new Promise(ok=>{if(!idb)return ok(st==='blobs'?memBlobs[k]:undefined);try{const q=idb.transaction(st).objectStore(st).get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(undefined)}catch(e){ok(undefined)}})}
+function idbGet0(st,k){return new Promise(ok=>{if(!idb)return ok(st==='blobs'?memBlobs[k]:undefined);try{const q=idb.transaction(st).objectStore(st).get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(undefined)}catch(e){ok(undefined)}})}
+async function idbGet(st,k){let v=await idbGet0(st,k);if(v===undefined&&st==='blobs'&&typeof nvBaixar==='function'&&nvAtivo())v=await nvBaixar(k);return v}
 function idbPut(st,k,v){return new Promise(ok=>{if(!idb){if(st==='blobs')memBlobs[k]=v;return ok()}try{const tx=idb.transaction(st,'readwrite');tx.objectStore(st).put(v,k);tx.oncomplete=()=>ok();tx.onerror=()=>ok()}catch(e){ok()}})}
 function idbDel(st,k){return new Promise(ok=>{if(!idb){delete memBlobs[k];return ok()}try{const tx=idb.transaction(st,'readwrite');tx.objectStore(st).delete(k);tx.oncomplete=()=>ok();tx.onerror=()=>ok()}catch(e){ok()}})}
-let salvarH;function salvar(){clearTimeout(salvarH);salvarH=setTimeout(()=>idbPut('kv','db',JSON.parse(JSON.stringify(DB))),250)}
+let salvarH;function salvarLocal(){clearTimeout(salvarH);salvarH=setTimeout(()=>idbPut('kv','db',JSON.parse(JSON.stringify(DB))),250)}
+function salvar(){salvarLocal();if(typeof nvAgendar==='function')nvAgendar()}
 
 /* ================= Estado ================= */
 let DB=null;
@@ -336,11 +338,11 @@ function ligarRecursos(){
 function render(){
  if(VOZ.on&&(S.view!==VOZ.view||(S.view==='caso'&&(S.tab!==VOZ.tab||S.casoId!==VOZ.casoId))))vozParar();
  const v=S.view; let h='';
- if(v==='setup')h=telaSetup();else if(v==='capa')h=telaCapa();else if(v==='login')h=telaLogin();else if(v==='ativar')h=telaAtivar();else if(v==='adminLogin')h=telaAdminLogin();
+ if(v==='setup')h=telaSetup();else if(v==='nuvemEntrar')h=telaNuvemEntrar();else if(v==='capa')h=telaCapa();else if(v==='login')h=telaLogin();else if(v==='ativar')h=telaAtivar();else if(v==='adminLogin')h=telaAdminLogin();
  else if(v==='admin'){if(S.sess?.tipo!=='admin'){S.view='adminLogin';return render()}h=moldura(telaAdmin(),'admin');setTimeout(async()=>{const el=$('#espacoInfo');if(!el)return;const e=await espacoArquivos();el.innerHTML=`Áudios, fotos e documentos guardados: <b>${e.n}</b> arquivo(s), <b>${(e.b/1048576).toFixed(1)} MB</b>. Os textos dos casos ocupam muito pouco.`},50)}
  else{ if(!S.sess){S.view='capa';return render()} if(S.sess.tipo==='admin'){S.view='admin';return render()}
-  const map={inicio:telaInicio,casos:telaCasos,novo:telaNovo,caso:telaCaso,rede:telaRede,relatorios:telaRelatorios,config:telaConfig,doc:telaDoc};
-  h=moldura(bannerAlertas(false)+convitesCompart()+(map[v]||telaInicio)(),v);
+  const map={nuvemEntrar:telaNuvemEntrar,inicio:telaInicio,casos:telaCasos,novo:telaNovo,caso:telaCaso,rede:telaRede,relatorios:telaRelatorios,config:telaConfig,doc:telaDoc};
+  h=moldura(nvFaixa()+bannerAlertas(false)+convitesCompart()+(v==='inicio'?nvCardInicio():'')+(map[v]||telaInicio)(),v);
  }
  $('#app').innerHTML=h;
  if(v==='caso'||v==='doc')ligarAudios();
@@ -357,7 +359,8 @@ function telaSetup(){return `<div class="capa"><div class="capa-in" style="justi
   <label class="f">Repita a senha<input type="password" name="s2" minlength="4" required autocomplete="new-password"></label>
   <button class="btn pri">Criar administrador</button>
   <p class="small mut" style="margin:0">Já deixamos o Conselho Tutelar de Curuçá cadastrado como exemplo, com o código de demonstração <b>CURUCA-2026</b>.</p>
- </form></div></div>`}
+ </form>
+ <button class="btn" style="margin-top:14px;width:100%" data-act="ir" data-v="nuvemEntrar">Sou conselheiro e já tenho conta no servidor</button></div></div>`}
 
 function telaCapa(){const c=Cx();const tel=c.telefone||'';
  const emg=c.emerg.map(e=>{const n=e.local||e.geral;return `<div class="emg"><span class="t"><b style="font-size:15px">${esc(e.nome)}</b><span>${esc(e.geral)}${e.local?' · local: '+esc(e.local):''}</span></span>
@@ -390,6 +393,7 @@ function telaLogin(){const c=Cx();return `<div style="min-height:100vh;display:f
   <button class="btn pri">Entrar</button>
  </form>
  <button class="btn" data-act="ir" data-v="ativar">Primeiro acesso? Usar código de ativação</button>
+ ${nvAtivo()?'<button class="btn" data-act="ir" data-v="nuvemEntrar">Primeira vez neste aparelho? Entrar com a conta do servidor</button>':''}
  <div class="row small mut" style="justify-content:center">${ic('lock',14)} Cada acesso fica registrado · LGPD</div>
  <button class="btn ghost sm" data-act="ir" data-v="adminLogin">Acesso do administrador (RCMsistemas)</button>
  </div></div>`}
@@ -755,6 +759,7 @@ function telaConfig(){const c=Cx();return `<div class="row" style="justify-conte
 function telaAdmin(){return `<h1>Painel do administrador</h1>
  <div class="note">${ic('shield',16)} Cada conselheiro compra a própria licença. Os casos ficam no Conselho e passam ao sucessor no fim do mandato. <b>O conteúdo dos casos não aparece aqui</b> (sigilo do ECA e LGPD).</div>
  ${cardCopia()}
+ ${nvCardAdmin()}
  <div class="row"><button class="btn pri sm" data-act="admNovoConselho">${ic('plus',18,'#fff')} Novo Conselho (cidade)</button><button class="btn sm" data-act="admAcessos">Registro de acessos</button><button class="btn sm" data-act="admECA">Base do ECA</button></div>
  ${DB.conselhos.map(c=>{const us=DB.users.filter(u=>u.conselhoId===c.id);const nc=DB.casos.filter(x=>x.conselhoId===c.id).length;const ls=DB.licencas.filter(l=>l.conselhoId===c.id);
   return `<div class="card stack"><div class="row" style="justify-content:space-between"><div><h2>${esc(c.nome)} – ${esc(c.cidade)}/${esc(c.uf)}</h2><p class="small mut" style="margin:4px 0 0">${nc} caso(s) · ${us.length} conselheiro(s) · ${ls.filter(l=>l.status==='ativa'&&l.validade>=hoje()).length} licença(s) em dia</p></div>
@@ -770,8 +775,8 @@ const ACT={
  fechar:()=>modal(''),
  fecharFundo:(t,e)=>{if(e.target===t)modal('')},
  confirmarOk:()=>{const f=S.confirmFn;modal('');f&&f()},
- sair:()=>{if(S.sess)logG(S.sess.tipo==='admin'?'Saiu do painel':'Saiu do sistema');S.sess=null;salvar();go('capa')},
- esqueci:()=>modal(`<h2>Esqueci minha senha</h2><p style="margin:0">Por segurança, a senha só pode ser redefinida pelo administrador (RCMsistemas). Entre em contato com ele: uma senha provisória será gerada para você trocar no primeiro acesso.</p><button class="btn pri" data-act="fechar">Entendi</button>`),
+ sair:()=>{if(S.sess)logG(S.sess.tipo==='admin'?'Saiu do painel':'Saiu do sistema');S.sess=null;salvarLocal();nvParar();go('capa')},
+ esqueci:()=>nvAtivo()?nvEsqueci():modal(`<h2>Esqueci minha senha</h2><p style="margin:0">Por segurança, a senha só pode ser redefinida pelo administrador (RCMsistemas). Entre em contato com ele: uma senha provisória será gerada para você trocar no primeiro acesso.</p><button class="btn pri" data-act="fechar">Entendi</button>`),
  editarEmerg:()=>{if(!S.sess){toast('Entre no sistema para editar os números.');return go('login')}go('config')},
  localizacao:t=>{const c=Cx();const e=c.emerg.find(z=>z.id===t.dataset.id);S.emgAtual=e;
   modal(`<h2>Pedir apoio: ${esc(e.nome)}</h2><p class="small mut" style="margin:0">A mensagem avisa que é o Conselho Tutelar e diz onde vocês estão.</p>
@@ -788,6 +793,17 @@ const ACT={
  abrirCaso:t=>{S.casoId=t.dataset.id;S.tab=t.dataset.tab||'resumo';S.cofreAberto=null;const x=casoAtual();if(x){logC(x,'Abriu a pasta do caso');salvar()}go('caso')},
  tab:t=>{S.tab=t.dataset.v;render();guardarLugar();salvar()},
  voltarCaso:()=>{S.view='caso';S.tab='docs';render()},
+ nvLigar:()=>nvModalLigar(),
+ nvJaConfirmei:()=>modal(`<h2>Já confirmei o e-mail</h2><form data-form="nvConfirmado" class="stack"><label class="f">Sua senha do app<input type="password" name="s" required autocomplete="current-password"></label><button class="btn pri">Continuar</button></form>`),
+ nvEsqueci:()=>nvEsqueci(),
+ nvLigarDesligar:()=>{const n=nvMeta();if(n.ativo)return confirmar('Desligar o servidor neste aparelho','Este aparelho deixa de sincronizar. Os dados continuam aqui e no servidor.','Desligar',()=>{n.ativo=false;nvSairServidor();salvarLocal();render()});n.ativo=true;salvarLocal();render();toast('Servidor ligado neste aparelho. Agora crie ou entre na conta de administrador.',5000)},
+ nvAdminConta:()=>nvModalAdminConta(),
+ nvAdminCriar:async()=>{const f=document.querySelector('[data-form="nvAdminConta"]');if(!f.reportValidity())return;try{const r=await nvCriarConta(f.email.value,f.s.value.replace(/^/,''));nvMeta().adminEmail=f.email.value.trim().toLowerCase();salvarLocal();modal('');render();toast(r.session?'Conta criada.':'Conta criada. Abra o e-mail e clique no link de confirmação; depois toque em "Entrar na conta de administrador".',8000)}catch(e){toast(nvMsgErro(e),6000)}},
+ nvAdminEntrar:async()=>{const f=document.querySelector('[data-form="nvAdminConta"]');if(!f.reportValidity())return;try{await nvSairServidor();await nvEntrar(f.email.value,f.s.value);await nvBuscarMembro();nvMeta().adminEmail=f.email.value.trim().toLowerCase();salvarLocal();modal('');render();if(NV.membro?.papel!=='admin')toast('Você entrou, mas esta conta ainda não foi liberada como administrador. Avise o Claude para liberar (é uma vez só).',9000);else toast('Conectado como administrador.')}catch(e){toast(nvMsgErro(e),6000)}},
+ nvAdminEnviar:()=>nvAdminEnviar(),
+ nvAdminEspaco:async()=>{const r=await NV.cli.rpc('espaco_usado');const res=$('#nvAdminRes');if(r.error)return res.textContent='Erro: '+nvMsgErro(r.error);const d=r.data||{};const mb=b=>(b/1048576).toFixed(1)+' MB';res.innerHTML=`Banco de dados: <b>${mb(d.banco_bytes||0)}</b> de 500 MB (${Math.round((d.banco_bytes||0)/5242880)}%) · Arquivos: <b>${mb(d.arquivos_bytes||0)}</b> de 1 GB (${Math.round((d.arquivos_bytes||0)/10737418.24)}%), ${d.arquivos||0} arquivo(s).`},
+ nvAceitar:async t=>{const r=await NV.cli.rpc('responder_convite',{p_caso:t.dataset.id,p_aceitar:true});if(r.error)return toast('Não foi possível: '+nvMsgErro(r.error),6000);await nvSync();const x=DB.casos.find(z=>z.id===t.dataset.id);if(x){logC(x,'Aceitou o compartilhamento do caso');S.casoId=x.id;S.view='caso';S.tab='guia';salvar();render();guardarLugar()}toast('Caso compartilhado aceito.')},
+ nvRecusar:async t=>{const r=await NV.cli.rpc('responder_convite',{p_caso:t.dataset.id,p_aceitar:false});if(r.error)return toast('Não foi possível: '+nvMsgErro(r.error),6000);await nvSync();render()},
  copiaFazer:()=>modalCopiaFazer(),
  copiaGerar:()=>gerarCopia(),
  copiaRestaurar:()=>modalCopiaRestaurar(),
@@ -809,10 +825,10 @@ const ACT={
   modal(`<h2>Compartilhar o caso ${esc(x.numero)}</h2><p class="small mut" style="margin:0">O colega vê só este caso, não os seus outros casos. Ele precisa aceitar no acesso dele. O nome dele entra na assinatura dos ofícios e do relatório.</p>
    ${L.length?`<div class="list">${L.map(z=>`<a href="#" data-act="enviarCompart" data-id="${z.id}"><span><b>${esc(z.nome)}</b></span><span class="tag">Compartilhar</span></a>`).join('')}</div>`:'<p class="mut" style="margin:0">Nenhum colega com acesso neste aparelho. Cada conselheiro precisa ter feito o primeiro acesso no app.</p>'}
    <p class="small mut" style="margin:0">Nesta versão, o colega vê o pedido quando entrar no app neste mesmo aparelho. Entre aparelhos diferentes, depende do servidor.</p><button class="btn ghost" data-act="fechar">Fechar</button>`)},
- enviarCompart:t=>{const x=casoAtual();x.compart=(x.compart||[]).filter(z=>z.userId!==t.dataset.id);x.compart.push({userId:t.dataset.id,status:'pendente',por:S.sess.userId,em:agora()});logC(x,'Pediu para compartilhar o caso com '+nomeUser(t.dataset.id));salvar();modal('');render();toast('Pedido enviado. O colega precisa aceitar no acesso dele.')},
+ enviarCompart:async t=>{const x=casoAtual();const alvo=DB.users.find(z=>z.id===t.dataset.id);if(nvAtivo()&&NV.uid&&alvo?.uid){if(!navigator.onLine)return toast('Para compartilhar pelo servidor é preciso internet.');try{await nvSync();const r=await NV.cli.from('convites').upsert({caso_id:x.id,de:NV.uid,para:alvo.uid,numero:x.numero,status:'pendente'});if(r.error)throw r.error}catch(e){return toast('Não foi possível enviar o pedido: '+nvMsgErro(e),6000)}}x.compart=(x.compart||[]).filter(z=>z.userId!==t.dataset.id);x.compart.push({userId:t.dataset.id,status:'pendente',por:S.sess.userId,em:agora()});logC(x,'Pediu para compartilhar o caso com '+nomeUser(t.dataset.id));salvar();modal('');render();toast('Pedido enviado. O colega precisa aceitar no acesso dele.')},
  aceitarCompart:t=>{const x=DB.casos.find(z=>z.id===t.dataset.id);const s=(x?.compart||[]).find(z=>z.userId===S.sess.userId);if(!s)return;s.status='aceito';s.respEm=agora();x.log.push({data:agora(),nome:userAt().nome,acao:'Aceitou o compartilhamento do caso',aparelho:aparelho()});salvar();S.casoId=x.id;S.view='caso';S.tab='guia';render();guardarLugar();toast('Caso compartilhado aceito.')},
  recusarCompart:t=>{const x=DB.casos.find(z=>z.id===t.dataset.id);const s=(x?.compart||[]).find(z=>z.userId===S.sess.userId);if(!s)return;s.status='recusado';s.respEm=agora();x.log.push({data:agora(),nome:userAt().nome,acao:'Recusou o compartilhamento do caso',aparelho:aparelho()});salvar();render()},
- pararCompart:t=>{const x=casoAtual();const s=(x?.compart||[]).find(z=>z.userId===t.dataset.id);if(!s)return;confirmar('Parar de compartilhar',nomeUser(s.userId)+' deixa de ver este caso. As assinaturas já feitas continuam nos documentos.','Parar de compartilhar',()=>{s.status='removido';s.respEm=agora();logC(x,'Parou de compartilhar o caso com '+nomeUser(s.userId));salvar();render()})},
+ pararCompart:t=>{const x=casoAtual();const s=(x?.compart||[]).find(z=>z.userId===t.dataset.id);if(!s)return;confirmar('Parar de compartilhar',nomeUser(s.userId)+' deixa de ver este caso. As assinaturas já feitas continuam nos documentos.','Parar de compartilhar',async()=>{const alvo=DB.users.find(z=>z.id===s.userId);if(nvAtivo()&&NV.uid&&alvo?.uid){const r=await NV.cli.rpc('remover_participante',{p_caso:x.id,p_user:alvo.uid});if(r.error)return toast('Não foi possível: '+nvMsgErro(r.error),6000)}s.status='removido';s.respEm=agora();logC(x,'Parou de compartilhar o caso com '+nomeUser(s.userId));salvar();render()})},
  cienteAlerta:()=>{const me=S.sess?.userId;alertasAtivos().forEach(a=>{a.cientes=a.cientes||[];if(!a.cientes.includes(me))a.cientes.push(me)});salvar();render()},
  encerrar:()=>confirmar('Encerrar caso','O caso sai da lista de abertos. Os documentos e áudios continuam guardados.','Encerrar',()=>{const x=casoAtual();x.status='encerrado';x.encerradoEm=agora();logC(x,'Encerrou o caso');salvar();render()}),
  reabrir:()=>{const x=casoAtual();x.status='aberto';x.encerradoEm=null;logC(x,'Reabriu o caso');salvar();render()},
@@ -854,15 +870,15 @@ const ACT={
  trocarSenha:()=>modal(`<h2>Trocar minha senha</h2><form data-form="senha" class="stack"><label class="f">Senha atual<input type="password" name="a" required autocomplete="current-password"></label><label class="f">Nova senha (mínimo 4, com letras e números)<input type="password" name="n1" minlength="4" required autocomplete="new-password"></label><label class="f">Repita a nova senha<input type="password" name="n2" minlength="4" required autocomplete="new-password"></label><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Trocar</button></div></form>`),
  admNovoConselho:()=>modal(`<h2>Novo Conselho (cidade)</h2><form data-form="admConselho" class="stack"><label class="f">Cidade<input type="text" name="cidade" required></label><label class="f">UF<input type="text" name="uf" maxlength="2" required value="PA"></label><label class="f">Telefone do Conselho<input type="tel" name="tel"></label><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Criar Conselho</button></div></form>`),
  admNovaLic:t=>{S.licConselho=t.dataset.id;modal(`<h2>Nova licença de conselheiro</h2><p class="small mut" style="margin:0">Gere depois de receber o pagamento. O código vale para um conselheiro.</p><form data-form="admLic" class="stack"><label class="f">Nome do comprador<input type="text" name="comp" required></label><label class="f">Válida até<input type="date" name="val" value="${somaDias(hoje(),30)}" required></label><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Gerar código</button></div></form>`)},
- admLicStatus:t=>{const l=DB.licencas.find(z=>z.id===t.dataset.id);l.status=l.status==='ativa'?'bloqueada':'ativa';logG(`Licença ${l.codigo}: ${l.status}`);salvar();render()},
- admLicRenovar:t=>{const l=DB.licencas.find(z=>z.id===t.dataset.id);const n=Number(t.dataset.d);l.validade=somaDias(l.validade>hoje()?l.validade:hoje(),n);logG(`Renovou licença ${l.codigo} (+${n} dias)`);salvar();render();toast('Válida até '+fData(l.validade))},
+ admLicStatus:t=>{const l=DB.licencas.find(z=>z.id===t.dataset.id);l.status=l.status==='ativa'?'bloqueada':'ativa';logG(`Licença ${l.codigo}: ${l.status}`);salvar();nvLicencaServidor(l);render()},
+ admLicRenovar:t=>{const l=DB.licencas.find(z=>z.id===t.dataset.id);const n=Number(t.dataset.d);l.validade=somaDias(l.validade>hoje()?l.validade:hoje(),n);logG(`Renovou licença ${l.codigo} (+${n} dias)`);salvar();nvLicencaServidor(l);render();toast('Válida até '+fData(l.validade))},
  admUserAtivo:t=>{const u=DB.users.find(z=>z.id===t.dataset.id);u.ativo=!u.ativo;logG(`${u.ativo?'Ativou':'Desativou'} ${u.nome}`);salvar();render()},
  admTransferir:t=>{const u=DB.users.find(z=>z.id===t.dataset.id);const outros=DB.users.filter(z=>z.conselhoId===u.conselhoId&&z.id!==u.id);const n=DB.casos.filter(x=>x.donoId===u.id).length;
   if(!outros.length)return modal(`<h2>Transferir casos</h2><p style="margin:0">O sucessor precisa ativar o acesso dele primeiro, com o código do Conselho.</p><button class="btn pri" data-act="fechar">Entendi</button>`);
   S.transfDe=u.id;modal(`<h2>Transferir casos (fim de mandato)</h2><p style="margin:0">${n} caso(s) de <b>${esc(u.nome)}</b> passam para o sucessor, que dá continuidade. Você não vê o conteúdo dos casos.</p><form data-form="transferir" class="stack"><label class="f">Sucessor<select name="para">${outros.map(z=>`<option value="${z.id}">${esc(z.nome)}</option>`).join('')}</select></label><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Transferir</button></div></form>`)},
  admConselheiros:t=>{const c=DB.conselhos.find(z=>z.id===t.dataset.id);S.admC=c.id;const l=listaConselheiros(c);const sug=Object.values(DB.escalas?.[c.id]||{}).flatMap(e=>e.sugeridos||[]);const base=l.length?l:[...new Set(sug)];modal(`<h2>Conselheiros deste Conselho</h2><p class="small mut" style="margin:0">Só estes nomes aparecem na escala, no rodízio e nas trocas. Só o administrador altera esta lista.</p><form data-form="admConselheiros" class="stack">${[0,1,2,3,4,5,6].map(i=>`<input type="text" name="n${i}" value="${esc(base[i]||'')}" placeholder="${i<5?(i+1)+'º conselheiro':'Suplente (opcional)'}" aria-label="Conselheiro ${i+1}">`).join('')}<div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Salvar lista</button></div></form>`)},
  admNome:t=>{const u=DB.users.find(z=>z.id===t.dataset.id);S.nomeUser=u.id;const c=DB.conselhos.find(z=>z.id===u.conselhoId);const l=listaConselheiros(c);const atual=u.nomeEscala||casarNome(u.nome,l);modal(`<h2>Editar nome do conselheiro</h2><p class="small mut" style="margin:0">Só o administrador pode alterar o nome. Ele aparece nos ofícios, relatórios e na escala.</p><form data-form="admNome" class="stack"><label class="f">Nome completo<input type="text" name="nome" required value="${esc(u.nome)}"></label>${l.length?`<label class="f">Nome dele na escala<select name="ne"><option value="">—</option>${l.map(n=>`<option ${n===atual?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}<div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Salvar nome</button></div></form>`)},
- apagarTestes:()=>confirmar('Apagar meus casos de teste','Todos os seus casos, áudios e documentos deste aparelho serão apagados. Use antes de começar a usar de verdade. Isso não pode ser desfeito.','Apagar tudo',async()=>{const meus=meusCasos();for(const x of meus){for(const a of x.audios)await idbDel('blobs',a.id);for(const sc of x.scans)await idbDel('blobs',sc.id)}DB.casos=DB.casos.filter(x=>x.donoId!==S.sess.userId);if(DB.rascunhos)delete DB.rascunhos[S.sess.userId];logG('Apagou os casos de teste ('+meus.length+')');salvar();render();toast(meus.length+' caso(s) de teste apagado(s).')},true),
+ apagarTestes:()=>confirmar('Apagar meus casos de teste','Todos os seus casos, áudios e documentos deste aparelho serão apagados. Use antes de começar a usar de verdade. Isso não pode ser desfeito.','Apagar tudo',async()=>{const meus=meusCasos();for(const x of meus){for(const a of x.audios)await idbDel('blobs',a.id);for(const sc of x.scans)await idbDel('blobs',sc.id)}if(nvAtivo()){const n=nvMeta();meus.filter(x=>x.donoId===S.sess.userId&&n.t['caso:'+x.id]).forEach(x=>n.apagar.push(x.id))}DB.casos=DB.casos.filter(x=>x.donoId!==S.sess.userId);if(DB.rascunhos)delete DB.rascunhos[S.sess.userId];logG('Apagou os casos de teste ('+meus.length+')');salvar();render();toast(meus.length+' caso(s) de teste apagado(s).')},true),
  admResetSenha:async t=>{const u=DB.users.find(z=>z.id===t.dataset.id);const tmp='RP-'+Math.random().toString(36).slice(2,8).toUpperCase();u.salt=uid();u.hash=await sha(u.salt+tmp);logG(`Gerou senha provisória para ${u.nome}`);salvar();modal(`<h2>Senha provisória</h2><p style="margin:0">Passe esta senha para <b>${esc(u.nome)}</b> e peça para trocar logo no primeiro acesso:</p><p style="font:700 24px Archivo;margin:0">${tmp}</p><button class="btn pri" data-act="fechar">Pronto</button>`)},
  admAcessos:()=>modal(`<h2>Registro de acessos</h2><div class="scroll"><table><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Aparelho</th></tr>${DB.acessos.slice(0,80).map(a=>`<tr><td style="white-space:nowrap">${fData(a.data)}</td><td>${esc(a.nome)}</td><td>${esc(a.acao)}</td><td>${esc(a.aparelho)}</td></tr>`).join('')}</table></div><button class="btn pri" data-act="fechar">Fechar</button>`),
  admECA:()=>modal(`<h2>Base do ECA no app</h2><p class="small mut" style="margin:0">Artigos usados pela IA e pelos modelos de documento. Confira sempre no texto oficial (planalto.gov.br).</p>${Object.values(ECA).map(a=>`<div><b>${esc(a.r)}</b> <span class="tag">${a.k==='texto'?'texto da lei':'resumo'}</span><p class="small" style="margin:4px 0 0">${esc(a.t)}</p></div>`).join('<hr>')}<button class="btn pri" data-act="fechar">Fechar</button>`)
@@ -1311,8 +1327,8 @@ function participantes(x){const ids=[x.donoId,...(x.compart||[]).filter(z=>z.sta
 function blocoCompartilhar(x){const me=S.sess?.userId;const dono=x.donoId===me;const L=(x.compart||[]).filter(z=>z.status!=='recusado'&&z.status!=='removido');
  return `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">${dono?`<button class="btn sm" data-act="compartilhar">${ic('folder',18)} Compartilhar este caso com um colega</button>`:`<span class="tag">Caso compartilhado com você por ${esc(nomeUser(x.donoId))}</span>`}
   ${L.map(z=>`<span class="tag ${z.status==='aceito'?'green':'amber'}">${esc(nomeUser(z.userId))} · ${z.status==='aceito'?'no caso':'aguardando aceitar'}${dono?` <a href="#" data-act="pararCompart" data-id="${z.userId}" style="margin-left:6px">remover</a>`:''}</span>`).join('')}</div>`}
-function convitesCompart(){const me=S.sess?.userId;if(!me)return '';const L=DB.casos.filter(x=>(x.compart||[]).some(z=>z.userId===me&&z.status==='pendente'));if(!L.length)return '';
- return L.map(x=>`<div class="card stack" style="border:2px solid var(--navy);margin-bottom:12px"><b>${esc(nomeUser(x.donoId))} quer compartilhar o caso ${esc(x.numero)} com você.</b><span class="small mut">Ao aceitar, você vê só este caso (não os outros casos do colega) e o seu nome entra na assinatura dos ofícios e do relatório.</span>
+function convitesCompart(){const me=S.sess?.userId;if(!me)return '';const NVc=nvAtivo()&&userAt()?.uid?(nvMeta().convites||[]):[];const L=DB.casos.filter(x=>(x.compart||[]).some(z=>z.userId===me&&z.status==='pendente')&&!NVc.some(k=>k.caso_id===x.id));if(!L.length&&!NVc.length)return '';
+ return NVc.map(k=>`<div class="card stack" style="border:2px solid var(--navy);margin-bottom:12px"><b>${esc(k.deNome)} quer compartilhar o caso ${esc(k.numero||'')} com você.</b><span class="small mut">Ao aceitar, você vê só este caso (não os outros casos do colega) e o seu nome entra na assinatura dos ofícios e do relatório.</span><div class="row"><button class="btn pri sm" data-act="nvAceitar" data-id="${esc(k.caso_id)}">Aceitar</button><button class="btn sm" data-act="nvRecusar" data-id="${esc(k.caso_id)}">Recusar</button></div></div>`).join('')+L.map(x=>`<div class="card stack" style="border:2px solid var(--navy);margin-bottom:12px"><b>${esc(nomeUser(x.donoId))} quer compartilhar o caso ${esc(x.numero)} com você.</b><span class="small mut">Ao aceitar, você vê só este caso (não os outros casos do colega) e o seu nome entra na assinatura dos ofícios e do relatório.</span>
   <div class="row"><button class="btn pri sm" data-act="aceitarCompart" data-id="${x.id}">Aceitar</button><button class="btn sm" data-act="recusarCompart" data-id="${x.id}">Recusar</button></div></div>`).join('')}
 
 /* ================= Pedido de reforço: aviso para todos ================= */
@@ -1320,14 +1336,14 @@ function registrarAlerta(emgId,tipo,local){const c=Cx();const e=c.emerg?.find(z=
  const u=S.sess?.tipo==='cons'?userAt():null;const pl=plantaoInfo(hoje());const quem=u?u.nome:(pl?.nome?'Plantonista de hoje: '+pl.nome:'Conselho (pela tela de entrada)');
  const ult=DB.alertas.filter(a=>a.conselhoId===c.id&&a.emgId===emgId).pop();if(ult&&Date.now()-Date.parse(ult.em)<60000&&ult.tipo===tipo)return;
  DB.alertas.push({id:uid(),conselhoId:c.id,emgId,orgao:e?.nome||'Reforço',tipo,local:local||'',quem,userId:u?.id||null,em:new Date().toISOString(),cientes:u?[u.id]:[]});
- if(DB.alertas.length>300)DB.alertas=DB.alertas.slice(-300);salvar();if(S.view==='capa')setTimeout(render,50)}
+ if(DB.alertas.length>300)DB.alertas=DB.alertas.slice(-300);salvar();nvAlertaJa();if(S.view==='capa')setTimeout(render,50)}
 function alertasAtivos(){const c=Cx();return (DB.alertas||[]).filter(a=>a.conselhoId===c?.id&&Date.now()-Date.parse(a.em)<12*3600000)}
 function bannerAlertas(capa){const me=S.sess?.userId;const L=alertasAtivos().filter(a=>capa||!(a.cientes||[]).includes(me));if(!L.length)return '';
  return `<div style="background:#c62828;color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:14px;box-shadow:0 4px 14px rgba(198,40,40,.35)">
   <div style="font-weight:800;font-size:17px">${ic('tel',20,'#fff')} PEDIDO DE REFORÇO DE SEGURANÇA</div>
   ${L.slice(-3).reverse().map(a=>{const d=new Date(a.em);return `<div style="margin-top:6px">${esc(a.quem)} ${a.tipo==='ligacao'?'ligou para':'enviou localização para'} <b>${esc(a.orgao)}</b> às ${pad(d.getHours())}:${pad(d.getMinutes())}${d.toDateString()!==new Date().toDateString()?' de '+pad(d.getDate())+'/'+pad(d.getMonth()+1):''}${a.local?' · Local: '+esc(a.local):''}</div>`}).join('')}
   ${capa?'':`<button class="btn sm" style="margin-top:10px;background:#fff;color:#c62828;font-weight:700" data-act="cienteAlerta">Estou ciente</button>`}
-  <div class="small" style="opacity:.9;margin-top:6px">${capa?'Aviso de pedidos das últimas 12 horas.':'Aparece para todos os conselheiros que entram no app neste aparelho.'}</div></div>`}
+  <div class="small" style="opacity:.9;margin-top:6px">${capa?'Aviso de pedidos das últimas 12 horas.':(nvAtivo()&&userAt()?.uid?'Aparece para todos os conselheiros do Conselho.':'Aparece para todos os conselheiros que entram no app neste aparelho.')}</div></div>`}
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-emg]');if(a)registrarAlerta(a.dataset.emg,'ligacao','')},true);
 
 /* ================= Assinatura eletrônica ================= */
@@ -1469,6 +1485,216 @@ async function aplicarCopia(){const f=$('#cpArq').files[0];const sen=$('#cpSen')
  DB=obj.db;(DB.acessos=DB.acessos||[]).unshift({data:agora(),nome:'Administrador',acao:`Restaurou a cópia de ${fData(arq.criado)}`,aparelho:aparelho()});
  await idbPut('kv','db',JSON.parse(JSON.stringify(DB)));res.textContent='Cópia restaurada. O app vai recarregar.';setTimeout(()=>location.reload(),1200)}
 
+
+/* =====================================================================
+   SERVIDOR (NUVEM) · Supabase · sincroniza casos, rede, escala, avisos,
+   compartilhamento, quem está on-line e arquivos.
+   Fica DESLIGADO até o administrador ligar no painel (DB.nuvem.ativo).
+   ===================================================================== */
+const NV_URL='https://fmxeywxffvyqpivbfsab.supabase.co';
+const NV_KEY='sb_publishable_LptPxFrV2efN4X2KeRPYcg__F8FVDpZ';
+const NV={cli:null,uid:null,email:null,membro:null,canal:null,online:[],status:'',ultimo:null,timer:null,rodando:false,pendente:false,erro:''};
+const nvAtivo=()=>!!DB?.nuvem?.ativo;
+const senhaServidor=s=>'rp#'+String(s||'')+'#protege';
+function nvHash(o){const s=JSON.stringify(o,(k,v)=>k.startsWith('_nv')?undefined:v)||'';let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+':'+s.length}
+function nvMeta(){DB.nuvem=DB.nuvem||{};const n=DB.nuvem;n.h=n.h||{};n.t=n.t||{};n.up=n.up||{};n.paths=n.paths||{};n.alEnviados=n.alEnviados||{};n.apagar=n.apagar||[];n.convites=n.convites||[];return n}
+function nvCarregarLib(){return new Promise((ok,er)=>{if(window.supabase?.createClient)return ok();const s=document.createElement('script');s.src='supabase.js';s.onload=()=>ok();s.onerror=()=>er(new Error('Não foi possível carregar o módulo do servidor (sem internet?).'));document.head.appendChild(s)})}
+async function nvCliente(){if(NV.cli)return NV.cli;await nvCarregarLib();NV.cli=(window.NV_FAKE||window.supabase).createClient(NV_URL,NV_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'rede-protege-nuvem'}});
+ NV.cli.auth.onAuthStateChange((ev,ses)=>{NV.uid=ses?.user?.id||null;NV.email=ses?.user?.email||null;if(ev==='PASSWORD_RECOVERY')setTimeout(nvModalNovaSenha,300)});
+ const {data}=await NV.cli.auth.getSession();NV.uid=data?.session?.user?.id||null;NV.email=data?.session?.user?.email||null;return NV.cli}
+function nvMsgErro(e){const m=String(e?.message||e||'');if(/Invalid login/i.test(m))return 'E-mail ou senha incorretos no servidor.';if(/Email not confirmed/i.test(m))return 'Falta confirmar o e-mail: abra a mensagem do Supabase na sua caixa de entrada e clique no link.';if(/already registered|already been registered/i.test(m))return 'Este e-mail já tem conta no servidor. Use "Já tenho conta".';if(/Failed to fetch|NetworkError|network/i.test(m))return 'Sem conexão com o servidor. Confira a internet.';if(/rate limit/i.test(m))return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';return m}
+function nvSetStatus(s){NV.status=s;const el=document.getElementById('nvFaixa');if(el)el.innerHTML=nvFaixaTxt()}
+function nvFaixaTxt(){if(!nvAtivo()||S.sess?.tipo!=='cons')return '';const u=userAt();if(!u?.uid)return '';const on=NV.online.filter(o=>o.uid!==u.uid);
+ const st=!navigator.onLine?'<span style="color:#b26a00">● Sem internet: o que fizer fica guardado e vai para o servidor quando a internet voltar.</span>':NV.erro?`<span style="color:#c62828">● ${esc(NV.erro)}</span>`:NV.rodando?'<span>● Sincronizando…</span>':NV.ultimo?`<span style="color:#2e7d32">● Sincronizado às ${pad(NV.ultimo.getHours())}:${pad(NV.ultimo.getMinutes())}</span>`:'<span>● Conectando ao servidor…</span>';
+ return `<div class="small" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center">${st}${on.length?`<span><b>On-line agora:</b> ${on.map(o=>`<span class="tag green" style="margin-left:4px">● ${esc(o.nome)}${o.aparelho?' ('+esc(o.aparelho)+')':''}</span>`).join('')}</span>`:'<span class="mut">Nenhum colega on-line agora.</span>'}</div>`}
+function nvFaixa(){if(!nvAtivo()||S.sess?.tipo!=='cons'||!userAt()?.uid)return '';return `<div class="card" id="nvFaixa" style="padding:8px 14px;margin-bottom:12px">${nvFaixaTxt()}</div>`}
+
+/* ---------- Conta do conselheiro no servidor ---------- */
+async function nvEntrar(email,senha){const cli=await nvCliente();const {data,error}=await cli.auth.signInWithPassword({email:email.trim().toLowerCase(),password:senhaServidor(senha)});if(error)throw error;NV.uid=data.user.id;NV.email=data.user.email;return data.user}
+async function nvCriarConta(email,senha){const cli=await nvCliente();const {data,error}=await cli.auth.signUp({email:email.trim().toLowerCase(),password:senhaServidor(senha),options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;return data}
+async function nvParar(){try{if(NV.canal){await NV.cli.removeChannel(NV.canal);NV.canal=null}}catch(e){}NV.online=[];clearTimeout(NV.timer)}
+async function nvSairServidor(){try{if(NV.canal){await NV.cli.removeChannel(NV.canal);NV.canal=null}if(NV.cli)await NV.cli.auth.signOut()}catch(e){}NV.uid=null;NV.membro=null;NV.online=[]}
+async function nvBuscarMembro(){const {data,error}=await NV.cli.from('membros').select('*').eq('user_id',NV.uid).maybeSingle();if(error)throw error;NV.membro=data;return data}
+
+// Depois do login local: entra no servidor com a mesma senha e sincroniza
+async function nvAoEntrar(u,senha){if(!nvAtivo()||!u)return;try{await nvCliente()}catch(e){NV.erro=nvMsgErro(e);return}
+ const n=nvMeta();
+ if(!u.uid){ // ainda não ligado: se houver ligação pendente deste usuário, conclui
+  if(n.pendente?.userId===u.id&&senha){try{await nvEntrar(n.pendente.email,senha);await nvConcluirLigacao(u,n.pendente.codigo,n.pendente.email)}catch(e){/* ainda não confirmou o e-mail */}}
+  render();return}
+ try{if(NV.uid!==u.uid){await nvSairServidor();if(!senha)return;await nvEntrar(u.email,senha)}await nvIniciar()}catch(e){NV.erro=nvMsgErro(e);nvSetStatus()}}
+async function nvConcluirLigacao(u,codigo,email){const {error}=await NV.cli.rpc('ativar_licenca',{p_codigo:codigo,p_nome:u.nome,p_cpf:u.cpf,p_local_id:u.id});if(error)throw error;
+ u.uid=NV.uid;u.email=email;delete nvMeta().pendente;logG('Ligou a conta ao servidor',u.nome);salvar();toast('Conta ligada ao servidor. Seus casos estão sendo enviados.',5000);await nvIniciar()}
+async function nvIniciar(){const u=userAt();if(!u?.uid||NV.uid!==u.uid)return;try{await nvBuscarMembro();if(!NV.membro?.conselho_id){NV.erro='Conta sem Conselho no servidor. Fale com o administrador.';return nvSetStatus()}NV.erro='';nvRealtime();await nvSync()}catch(e){NV.erro=nvMsgErro(e);nvSetStatus()}}
+
+/* ---------- Sincronização ---------- */
+function nvAgendar(ms){if(!nvAtivo()||!NV.uid||S.sess?.tipo!=='cons')return;clearTimeout(NV.timer);NV.timer=setTimeout(()=>nvSync(),ms??2000)}
+function nvLocalDe(uidS){if(!uidS)return null;let u=DB.users.find(z=>z.uid===uidS);if(u)return u.id;const m=(NV.membros||[]).find(z=>z.user_id===uidS);
+ u={id:'srv-'+uidS,uid:uidS,nome:m?.nome||'Conselheiro(a)',cpf:'',conselhoId:Cx().id,stub:true,ativo:false,criado:agora()};DB.users.push(u);return u.id}
+const nvUidDe=localId=>DB.users.find(z=>z.id===localId)?.uid||null;
+async function nvSync(){if(NV.rodando){NV.pendente=true;return}const u=userAt();if(!nvAtivo()||!NV.cli||!NV.uid||u?.uid!==NV.uid||!NV.membro)return;
+ if(!navigator.onLine){nvSetStatus();return}
+ NV.rodando=true;nvSetStatus();const n=nvMeta();const c=Cx();const cid=NV.membro.conselho_id;let mudou=false;
+ try{
+  // 1. colegas
+  const mem=await NV.cli.from('membros').select('user_id,nome,nome_escala,ativo').eq('conselho_id',cid);if(mem.error)throw mem.error;NV.membros=mem.data;
+  NV.membros.forEach(m=>{const lid=nvLocalDe(m.user_id);const lu=DB.users.find(z=>z.id===lid);if(lu&&lu.stub&&lu.nome!==m.nome){lu.nome=m.nome;mudou=true}});
+  // 2. conselho (timbrado, números, lista de conselheiros)
+  mudou=(await nvSyncConselho(c,cid,n))||mudou;
+  // 3. dados comuns: escalas e rede de proteção
+  mudou=(await nvSyncDoc(cid,'escalas',()=>DB.escalas?.[c.id]||{},v=>{DB.escalas=DB.escalas||{};DB.escalas[c.id]=v},n))||mudou;
+  mudou=(await nvSyncDoc(cid,'escalasExcluidas',()=>DB.escalasExcluidas?.[c.id]||[],v=>{DB.escalasExcluidas=DB.escalasExcluidas||{};DB.escalasExcluidas[c.id]=v},n))||mudou;
+  mudou=(await nvSyncDoc(cid,'orgaos',()=>DB.orgaos.filter(o=>o.conselhoId===c.id),v=>{DB.orgaos=DB.orgaos.filter(o=>o.conselhoId!==c.id).concat(v)},n))||mudou;
+  // 4. casos
+  mudou=(await nvSyncCasos(c,cid,n))||mudou;
+  // 5. avisos de reforço
+  mudou=(await nvSyncAlertas(c,cid,n))||mudou;
+  // 6. convites de compartilhamento
+  const cv=await NV.cli.from('convites').select('*').or(`para.eq.${NV.uid},de.eq.${NV.uid}`);if(cv.error)throw cv.error;
+  const antes=JSON.stringify(n.convites);n.convites=cv.data.filter(z=>z.para===NV.uid&&z.status==='pendente').map(z=>({caso_id:z.caso_id,numero:z.numero,de:z.de,deNome:(NV.membros.find(m=>m.user_id===z.de)||{}).nome||'Colega'}));if(JSON.stringify(n.convites)!==antes)mudou=true;
+  cv.data.filter(z=>z.de===NV.uid).forEach(z=>{const x=DB.casos.find(k=>k.id===z.caso_id);if(!x)return;const lid=nvLocalDe(z.para);x.compart=(x.compart||[]).filter(k=>k.userId!==lid);if(z.status==='pendente'||z.status==='aceito')x.compart.push({userId:lid,status:z.status,por:u.id,em:z.criado_em})});
+  // 7. minha assinatura
+  mudou=(await nvSyncAssinatura(u,n))||mudou;
+  // 8. arquivos
+  await nvSyncArquivos(c,cid,n);
+  NV.ultimo=new Date();NV.erro='';
+ }catch(e){console.error('nuvem',e);NV.erro=nvMsgErro(e)}
+ NV.rodando=false;if(mudou){salvarLocal();const ativo=document.activeElement;const digitando=ativo&&/INPUT|TEXTAREA|SELECT/.test(ativo.tagName)||ativo?.isContentEditable;if(!digitando&&!document.querySelector('.modal'))render()}nvSetStatus();
+ if(NV.pendente){NV.pendente=false;nvAgendar(1500)}}
+async function nvSyncConselho(c,cid,n){const r=await NV.cli.from('conselhos').select('*').eq('id',cid).maybeSingle();if(r.error)throw r.error;
+ const k='conselho';const loc=nvLimpoConselho(c);const hLoc=nvHash(loc);const locMudou=n.h[k]!==hLoc;
+ if(!r.data)return false; // o administrador ainda não enviou o Conselho
+ const srvMudou=r.data.atualizado_em!==n.t[k];
+ if(!n.t[k]||srvMudou&&!locMudou){Object.assign(c,r.data.dados||{});c.id=cid;n.h[k]=nvHash(nvLimpoConselho(c));n.t[k]=r.data.atualizado_em;return true}
+ if(locMudou){const up=await NV.cli.from('conselhos').update({dados:loc}).eq('id',cid).select('atualizado_em').maybeSingle();if(up.error)throw up.error;n.h[k]=hLoc;n.t[k]=up.data?.atualizado_em||n.t[k]}
+ return false}
+function nvLimpoConselho(c){const o=JSON.parse(JSON.stringify(c));delete o.casoSeq;delete o.oficioSeq;return o}
+async function nvSyncDoc(cid,chave,ler,gravar,n){const k='doc:'+chave;const r=await NV.cli.from('conselho_docs').select('*').eq('conselho_id',cid).eq('chave',chave).maybeSingle();if(r.error)throw r.error;
+ const loc=ler();const hLoc=nvHash(loc);const locMudou=n.h[k]!==hLoc;const srvMudou=r.data&&r.data.atualizado_em!==n.t[k];
+ if(r.data&&(!n.t[k]||srvMudou&&!locMudou)){gravar(r.data.dados);n.h[k]=nvHash(r.data.dados);n.t[k]=r.data.atualizado_em;return true}
+ if(locMudou||!r.data){if(!r.data&&nvVazio(loc)){n.h[k]=hLoc;return false}
+  const up=await NV.cli.from('conselho_docs').upsert({conselho_id:cid,chave,dados:loc}).select('atualizado_em').maybeSingle();if(up.error)throw up.error;n.h[k]=hLoc;n.t[k]=up.data?.atualizado_em}
+ return false}
+const nvVazio=v=>v==null||(Array.isArray(v)?!v.length:typeof v==='object'?!Object.keys(v).length:false);
+function nvDadosCaso(x){const o=JSON.parse(JSON.stringify(x));Object.keys(o).forEach(k=>{if(k.startsWith('_nv'))delete o[k]});delete o.donoId;delete o.compart;delete o.rascunhoAt;return o}
+async function nvSyncCasos(c,cid,n){let mudou=false;const u=userAt();
+ // apagados neste aparelho (só o dono apaga)
+ for(const id of [...n.apagar]){const r=await NV.cli.from('casos').delete().eq('id',id);if(!r.error){n.apagar=n.apagar.filter(z=>z!==id);delete n.h['caso:'+id];delete n.t['caso:'+id]}}
+ const r=await NV.cli.from('casos').select('*').eq('conselho_id',cid);if(r.error)throw r.error;const srv=new Map(r.data.map(z=>[z.id,z]));
+ // do servidor para o aparelho
+ for(const s of r.data){const k='caso:'+s.id;let x=DB.casos.find(z=>z.id===s.id);const locMudou=x&&n.h[k]!==nvHash(nvDadosCaso(x));
+  const donoL=nvLocalDe(s.dono);const comp=(s.participantes||[]).map(p=>({userId:nvLocalDe(p),status:'aceito'}));
+  if(!x||(s.atualizado_em!==n.t[k]&&!locMudou)){const novo=Object.assign({},s.dados,{id:s.id,conselhoId:cid,donoId:donoL});novo.compart=(x?.compart||[]).filter(z=>z.status==='pendente').concat(comp);novo.rascunhoAt=x?.rascunhoAt;
+   if(x)Object.keys(x).forEach(k2=>{if(!(k2 in novo))delete x[k2]});if(x)Object.assign(x,novo);else{x=novo;DB.casos.push(x)}
+   n.h[k]=nvHash(nvDadosCaso(x));n.t[k]=s.atualizado_em;mudou=true}
+  else{const ant=JSON.stringify([x.donoId,(x.compart||[]).filter(z=>z.status==='aceito')]);x.donoId=donoL;x.compart=(x.compart||[]).filter(z=>z.status!=='aceito').concat(comp);if(JSON.stringify([x.donoId,(x.compart||[]).filter(z=>z.status==='aceito')])!==ant)mudou=true}}
+ // casos que este aparelho já sincronizou mas que sumiram do servidor (acesso removido): saem daqui, se não forem meus
+ for(const x of [...DB.casos]){const k='caso:'+x.id;if(n.t[k]&&!srv.has(x.id)&&x.donoId!==u.id){DB.casos=DB.casos.filter(z=>z.id!==x.id);delete n.h[k];delete n.t[k];mudou=true}}
+ // do aparelho para o servidor
+ for(const x of DB.casos){if(x.conselhoId!==c.id)continue;const k='caso:'+x.id;const dados=nvDadosCaso(x);const h=nvHash(dados);if(n.h[k]===h)continue;
+  const s=srv.get(x.id);
+  if(!s){if(x.donoId!==u.id)continue;const ins=await NV.cli.from('casos').insert({id:x.id,conselho_id:cid,dono:NV.uid,numero:x.numero,dados}).select('atualizado_em').maybeSingle();if(ins.error)throw ins.error;n.h[k]=h;n.t[k]=ins.data?.atualizado_em;continue}
+  if(!temAcesso(x,u.id))continue;
+  if(s.atualizado_em!==n.t[k]&&n.t[k]){logC(x,'Atenção: o caso foi alterado em outro aparelho ao mesmo tempo; ficou a versão deste aparelho')}
+  const up=await NV.cli.from('casos').update({numero:x.numero,dados:nvDadosCaso(x)}).eq('id',x.id).select('atualizado_em').maybeSingle();if(up.error)throw up.error;n.h[k]=nvHash(nvDadosCaso(x));n.t[k]=up.data?.atualizado_em}
+ return mudou}
+async function nvSyncAlertas(c,cid,n){let mudou=false;DB.alertas=DB.alertas||[];
+ for(const a of DB.alertas){if(a.conselhoId!==c.id||n.alEnviados[a.id])continue;if(Date.now()-Date.parse(a.em)>12*3600000){n.alEnviados[a.id]=1;continue}
+  const d=Object.assign({},a);delete d.cientes;const r=await NV.cli.from('alertas').insert({id:a.id,conselho_id:cid,dados:d});if(r.error&&!/duplicate/i.test(r.error.message))throw r.error;n.alEnviados[a.id]=1}
+ const desde=new Date(Date.now()-12*3600000).toISOString();const r=await NV.cli.from('alertas').select('*').eq('conselho_id',cid).gte('criado_em',desde);if(r.error)throw r.error;
+ for(const s of r.data){if(DB.alertas.some(a=>a.id===s.id))continue;DB.alertas.push(Object.assign({},s.dados,{id:s.id,conselhoId:c.id,cientes:[]}));n.alEnviados[s.id]=1;mudou=true;nvAvisoReforco(s.dados)}
+ return mudou}
+function nvAvisoReforco(a){try{if(navigator.vibrate)navigator.vibrate([400,200,400])}catch(e){}toast(`PEDIDO DE REFORÇO: ${a.quem||'Colega'} acionou ${a.orgao||'reforço'}${a.local?' · '+a.local:''}`,9000)}
+async function nvSyncAssinatura(u,n){const r=await NV.cli.from('assinaturas').select('*').eq('user_id',NV.uid).maybeSingle();if(r.error)throw r.error;
+ if(u.assinatura&&(!r.data||r.data.imagem!==u.assinatura)&&n.h.ass!==nvHash(u.assinatura)){const up=await NV.cli.from('assinaturas').upsert({user_id:NV.uid,imagem:u.assinatura});if(up.error)throw up.error;n.h.ass=nvHash(u.assinatura);return false}
+ if(r.data&&r.data.imagem!==u.assinatura&&n.h.ass!==nvHash(r.data.imagem)&&(!u.assinatura||n.h.ass===nvHash(u.assinatura))){u.assinatura=r.data.imagem;n.h.ass=nvHash(u.assinatura);return true}
+ return false}
+function nvArquivosDoCaso(x){return [...(x.audios||[]).filter(a=>!a.apagado).map(a=>a.id),...(x.scans||[]).map(s=>s.id)]}
+async function nvSyncArquivos(c,cid,n){const u=userAt();
+ for(const x of DB.casos){if(x.conselhoId!==c.id||!temAcesso(x,u.id)||!n.t['caso:'+x.id])continue;
+  for(const id of nvArquivosDoCaso(x)){const p=`${cid}/${x.id}/${id}`;n.paths[id]=p;if(n.up[id])continue;const b=await idbGet0('blobs',id);if(!(b instanceof Blob))continue;
+   const r=await NV.cli.storage.from('arquivos').upload(p,b,{upsert:false,contentType:b.type||'application/octet-stream'});if(!r.error||/exists|Duplicate/i.test(r.error.message))n.up[id]=1}}
+ for(const e of Object.values(DB.escalas?.[c.id]||{})){for(const id of [e.imagemId,e.fotoOriginalId,...(e.historicoFotos||[]).map(z=>z.imagemId)].filter(Boolean)){const p=`${cid}/conselho/${id}`;n.paths[id]=p;if(n.up[id])continue;const b=await idbGet0('blobs',id);if(!(b instanceof Blob))continue;
+   const r=await NV.cli.storage.from('arquivos').upload(p,b,{upsert:false,contentType:b.type||'image/jpeg'});if(!r.error||/exists|Duplicate/i.test(r.error.message))n.up[id]=1}}}
+async function nvBaixar(id){const n=nvMeta();const p=n.paths[id];if(!p||!NV.cli||!NV.uid||!navigator.onLine)return undefined;
+ try{const r=await NV.cli.storage.from('arquivos').download(p);if(r.error||!r.data)return undefined;await idbPut('blobs',id,r.data);n.up[id]=1;return r.data}catch(e){return undefined}}
+
+
+async function nvAlertaJa(){if(!nvAtivo()||!NV.cli||!NV.membro?.conselho_id||!navigator.onLine)return;const n=nvMeta();const c=Cx();
+ for(const a of (DB.alertas||[])){if(a.conselhoId!==c.id||n.alEnviados[a.id])continue;const d=Object.assign({},a);delete d.cientes;const r=await NV.cli.from('alertas').insert({id:a.id,conselho_id:NV.membro.conselho_id,dados:d});if(!r.error||/duplicate/i.test(r.error.message))n.alEnviados[a.id]=1}salvarLocal()}
+/* ---------- Tempo real: mudanças e quem está on-line ---------- */
+function nvAparelho(){return /Android|iPhone|iPad/i.test(navigator.userAgent)?'celular':'computador'}
+function nvRealtime(){const u=userAt();if(!NV.cli||NV.canal||!NV.membro)return;const cid=NV.membro.conselho_id;
+ const ch=NV.cli.channel('rp-'+cid,{config:{presence:{key:NV.uid}}});
+ ['casos','conselho_docs','alertas','convites','conselhos'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},()=>nvAgendar(800)));
+ ch.on('presence',{event:'sync'},()=>{const st=ch.presenceState();const L=[];Object.values(st).forEach(arr=>arr.forEach(p=>{if(!L.some(z=>z.uid===p.uid&&z.aparelho===p.aparelho))L.push(p)}));NV.online=L;nvSetStatus();const el=document.getElementById('nvOnlineInicio');if(el)el.innerHTML=nvOnlineInicioTxt()});
+ ch.subscribe(async st=>{if(st==='SUBSCRIBED'){await ch.track({uid:NV.uid,nome:u?.nome||'',aparelho:nvAparelho(),desde:new Date().toISOString()})}});NV.canal=ch}
+function nvOnlineInicioTxt(){const u=userAt();const on=NV.online.filter(o=>o.uid!==u?.uid);if(!on.length)return '<span class="mut">Nenhum colega on-line agora.</span>';return on.map(o=>`<span class="tag green">● ${esc(o.nome)} · ${esc(o.aparelho||'')}</span>`).join(' ')}
+window.addEventListener('online',()=>{nvSetStatus();nvAgendar(500)});window.addEventListener('offline',()=>nvSetStatus());
+setInterval(()=>{if(document.visibilityState==='visible')nvAgendar(0)},60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')nvAgendar(300)});
+
+/* ---------- Telas: ligar a conta, entrar em aparelho novo, recuperar senha ---------- */
+function nvCardInicio(){if(!nvAtivo())return '';const u=userAt();if(!u)return '';const n=nvMeta();
+ if(u.uid)return `<div class="card stack"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="margin:0">Conselheiros on-line</h2><span class="small mut">${ic('lock',14)} Conectado ao servidor · ${esc(u.email||'')}</span></div><div id="nvOnlineInicio" class="row" style="flex-wrap:wrap;gap:6px">${nvOnlineInicioTxt()}</div></div>`;
+ const pend=n.pendente?.userId===u.id;
+ return `<div class="card stack" style="border:2px solid var(--navy)"><h2 style="margin:0">Ligar a sua conta ao servidor</h2>
+  <p class="small" style="margin:0">Com a conta ligada, seus casos ficam guardados com segurança no servidor e aparecem no celular e no computador; os colegas recebem compartilhamentos, pedidos de assinatura e avisos de reforço na hora.</p>
+  ${pend?`<div class="note" style="margin:0;background:#fff8e1">Enviamos uma mensagem para <b>${esc(n.pendente.email)}</b>. Abra o e-mail, clique no link de confirmação e depois toque em <b>Já confirmei</b>.</div><div class="row"><button class="btn pri sm" data-act="nvJaConfirmei">Já confirmei</button><button class="btn sm" data-act="nvLigar">Corrigir os dados</button></div>`:`<button class="btn pri sm" style="align-self:flex-start" data-act="nvLigar">Ligar minha conta</button>`}</div>`}
+function nvModalLigar(){const u=userAt();modal(`<h2>Ligar a conta ao servidor</h2><p class="small mut" style="margin:0">Use um e-mail seu que você consegue abrir. O código é o que a RCMsistemas te enviou para o servidor.</p>
+ <form data-form="nvLigar" class="stack"><label class="f">Seu e-mail<input type="email" name="email" required value="${esc(u?.email||'')}"></label>
+ <label class="f">Código do servidor<input type="text" name="cod" required style="text-transform:uppercase" autocomplete="off"></label>
+ <label class="f">Sua senha do app (a mesma que você usa para entrar)<input type="password" name="s" required autocomplete="current-password"></label>
+ <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Ligar</button></div></form>`)}
+function telaNuvemEntrar(){return `<div style="min-height:100vh;display:flex;justify-content:center;background:var(--bg)"><div style="width:100%;max-width:440px;padding:40px 22px;display:flex;flex-direction:column;gap:20px">
+ <button class="btn ghost sm" style="align-self:flex-start;padding:0" data-act="ir" data-v="${DB.admin?'login':'setup'}">${ic('back',18)} Voltar</button>
+ <h1>Entrar com a conta do servidor</h1><p class="mut" style="margin:0">Para usar neste aparelho a conta que você já ligou ao servidor. Seus casos, a rede e a escala são baixados para cá.</p>
+ <form data-form="nvEntrarAparelho" class="stack"><label class="f">E-mail<input type="email" name="email" required autocomplete="username"></label>
+ <label class="f">Senha do app<input type="password" name="s" required autocomplete="current-password"></label><button class="btn pri">Entrar</button></form>
+ <button class="btn ghost sm" data-act="nvEsqueci">Esqueci minha senha</button>
+ <details ${nvMeta().pendenteNovo?'':''}><summary style="cursor:pointer;font-weight:700">Ainda não tenho conta: criar com o código do servidor</summary>
+ <form data-form="nvCriarComCodigo" class="stack" style="margin-top:10px">
+  <label class="f">Código do servidor<input type="text" name="cod" required style="text-transform:uppercase" autocomplete="off"></label>
+  <label class="f">Nome completo<input type="text" name="nome" required></label><label class="f">CPF<input type="text" name="cpf" required inputmode="numeric"></label>
+  <label class="f">E-mail (você vai precisar confirmar)<input type="email" name="email" required></label>
+  <label class="f">Crie uma senha (mínimo 4, com letras e números)<input type="password" name="s1" required autocomplete="new-password"></label><label class="f">Repita a senha<input type="password" name="s2" required autocomplete="new-password"></label>
+  <button class="btn pri">Criar minha conta</button></form></details>
+ ${nvMeta().pendenteNovo?`<div class="note" style="margin:0;background:#fff8e1">Conta criada para <b>${esc(nvMeta().pendenteNovo.email)}</b>. Abra o e-mail, clique no link de confirmação e depois entre acima com o e-mail e a senha.</div>`:''}</div></div>`}
+async function nvEntrarAparelho(f){const email=f.email.value.trim().toLowerCase(),senha=f.s.value;toast('Conectando…');
+ try{await nvEntrar(email,senha);await nvBuscarMembro();const pn=nvMeta().pendenteNovo;if(!NV.membro&&pn&&pn.email===email){const r=await NV.cli.rpc('ativar_licenca',{p_codigo:pn.codigo,p_nome:pn.nome,p_cpf:pn.cpf,p_local_id:null});if(r.error)throw r.error;delete nvMeta().pendenteNovo;await nvBuscarMembro()}}catch(e){return toast(nvMsgErro(e),6000)}
+ const m=NV.membro;if(!m||m.papel!=='conselheiro'||!m.conselho_id){await nvSairServidor();return toast('Esta conta ainda não está ligada a um Conselho. Use o código do servidor no primeiro acesso.',6000)}
+ const cr=await NV.cli.from('conselhos').select('*').eq('id',m.conselho_id).maybeSingle();if(cr.error||!cr.data)return toast('O Conselho ainda não foi enviado ao servidor. Fale com o administrador.',6000);
+ if(!DB.admin&&!DB.users.some(z=>!z.stub)){DB.conselhos=[];DB.orgaos=[];DB.licencas=[]}
+ let c=DB.conselhos.find(z=>z.id===m.conselho_id);if(!c){c=Object.assign({},cr.data.dados,{id:m.conselho_id});DB.conselhos.push(c)}
+ const salt=uid();let u=DB.users.find(z=>z.uid===NV.uid||(digitos(z.cpf)&&digitos(z.cpf)===digitos(m.cpf)));
+ let l=DB.licencas.find(z=>z.servidor&&z.conselhoId===c.id);if(!l){l={id:uid(),codigo:'SERVIDOR',conselhoId:c.id,status:'ativa',validade:m.validade||'2099-12-31',servidor:true,criado:agora()};DB.licencas.push(l)}
+ if(!u){u={id:m.local_id&&!DB.users.some(z=>z.id===m.local_id)?m.local_id:uid(),conselhoId:c.id,licencaId:l.id,nome:m.nome,cpf:m.cpf,email,ativo:true,criado:agora()};DB.users.push(u)}
+ Object.assign(u,{uid:NV.uid,email,nome:m.nome,cpf:u.cpf||m.cpf,conselhoId:c.id,licencaId:u.licencaId||l.id,ativo:true,stub:false,salt,hash:await sha(salt+senha)});
+ nvMeta().ativo=true;S.sess={tipo:'cons',userId:u.id,conselhoId:c.id};DB.ultimoConselho=c.id;logG('Entrou com a conta do servidor neste aparelho',u.nome);salvarLocal();go('inicio');toast('Baixando seus dados do servidor…',4000);await nvIniciar()}
+async function nvEsqueci(){const email=prompt('Digite o e-mail da sua conta do servidor:');if(!email)return;try{const cli=await nvCliente();const {error}=await cli.auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:location.origin+location.pathname});if(error)throw error;toast('Enviamos um link para '+email+'. Abra o e-mail neste aparelho e crie a nova senha.',8000)}catch(e){toast(nvMsgErro(e),6000)}}
+function nvModalNovaSenha(){modal(`<h2>Criar nova senha</h2><p class="small mut" style="margin:0">${esc(MSG_SENHA)}</p><form data-form="nvNovaSenha" class="stack"><label class="f">Nova senha<input type="password" name="s1" required autocomplete="new-password"></label><label class="f">Repita<input type="password" name="s2" required autocomplete="new-password"></label><button class="btn pri">Salvar nova senha</button></form>`)}
+
+/* ---------- Painel do administrador ---------- */
+function nvCardAdmin(){const n=nvMeta();return `<div class="card stack" style="border:2px solid var(--navy)"><h2>Servidor (nuvem)</h2>
+ <p class="small" style="margin:0">Status neste aparelho: <b>${n.ativo?'<span style="color:#2e7d32">ligado</span>':'desligado'}</b>. ${n.ativo?'Os conselheiros que ligarem a conta passam a sincronizar.':'Enquanto estiver desligado, o app funciona só com os dados deste aparelho, como antes.'}</p>
+ <div class="row" style="flex-wrap:wrap"><button class="btn ${n.ativo?'':'pri'} sm" data-act="nvLigarDesligar">${n.ativo?'Desligar o servidor neste aparelho':'Ligar o servidor neste aparelho'}</button></div>
+ <hr style="width:100%;border:0;border-top:1px solid var(--line)">
+ <p class="small" style="margin:0"><b>Conta de administrador no servidor:</b> ${NV.membro?.papel==='admin'?`<span style="color:#2e7d32">conectado (${esc(NV.email||'')})</span>`:(n.adminEmail?esc(n.adminEmail)+' (não conectado agora)':'ainda não criada')}</p>
+ <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-act="nvAdminConta">${n.adminEmail?'Entrar na conta de administrador':'Criar a conta de administrador'}</button>
+ ${NV.membro?.papel==='admin'?`<button class="btn pri sm" data-act="nvAdminEnviar">Enviar o Conselho e os códigos para o servidor</button><button class="btn sm" data-act="nvAdminEspaco">Ver espaço usado</button>`:''}</div>
+ <div id="nvAdminRes" class="small"></div>
+ <p class="small mut" style="margin:0">O administrador gerencia Conselhos e códigos, mas <b>não consegue ver o conteúdo dos casos</b> no servidor (sigilo do ECA e LGPD).</p></div>`}
+function nvModalAdminConta(){const n=nvMeta();modal(`<h2>${n.adminEmail?'Entrar':'Criar'} a conta de administrador no servidor</h2><p class="small mut" style="margin:0">Use um e-mail seu. ${n.adminEmail?'':'Depois de criar, abra o e-mail e confirme no link.'}</p>
+ <form data-form="nvAdminConta" class="stack"><label class="f">E-mail<input type="email" name="email" required value="${esc(n.adminEmail||'')}"></label><label class="f">Senha (mínimo 6 caracteres)<input type="password" name="s" required minlength="6"></label>
+ <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button>${n.adminEmail?'':'<button type="button" class="btn" data-act="nvAdminCriar">Criar conta</button>'}<button type="button" class="btn pri" data-act="nvAdminEntrar">Entrar</button></div></form>`)}
+async function nvAdminEnviar(){const res=$('#nvAdminRes');res.textContent='Enviando…';
+ try{const cli=NV.cli;let nc=0,nl=0;
+  for(const c of DB.conselhos){const dados=nvLimpoConselho(c);const r=await cli.from('conselhos').upsert({id:c.id,nome:c.nome||'Conselho Tutelar',cidade:c.cidade,uf:c.uf,dados});if(r.error)throw r.error;nc++}
+  for(const l of DB.licencas){if(l.demo||l.servidor)continue;const r=await cli.from('licencas').upsert({codigo:String(l.codigo).toUpperCase(),conselho_id:l.conselhoId,nome:l.comprador||l.nome||null,validade:l.validade||null,status:l.status==='ativa'?'ativa':'bloqueada'});if(r.error)throw r.error;nl++}
+  res.innerHTML=`<div class="note" style="margin:0;border:2px solid #2e7d32">Enviado: ${nc} Conselho(s) e ${nl} código(s). Cada conselheiro usa o próprio código em "Ligar minha conta" (no Início do app).</div>`;logG('Enviou Conselho e códigos ao servidor','Administrador');salvar()}
+ catch(e){res.textContent='Erro: '+nvMsgErro(e)}}
+async function nvLicencaServidor(l){if(!NV.cli||NV.membro?.papel!=='admin'||l.demo)return;try{await NV.cli.from('licencas').upsert({codigo:String(l.codigo).toUpperCase(),conselho_id:l.conselhoId,nome:l.comprador||l.nome||null,validade:l.validade||null,status:l.status==='ativa'?'ativa':'bloqueada'})}catch(e){}}
+
 /* ================= Formulários ================= */
 function lerNovo(){const f=document.querySelector('[data-form="novo"]');if(!f)return S.novo||{};const o={};new FormData(f).forEach((v,k)=>{if(k==='tipos'){(o.tipos=o.tipos||[]).push(v)}else o[k]=v});return o}
 const FORM={
@@ -1477,7 +1703,16 @@ const FORM={
   if(!u||await sha(u.salt+f.s.value)!==u.hash)return falhou('CPF/e-mail ou senha incorretos.');
   if(!u.ativo)return toast('Seu acesso está desativado. Fale com o administrador.');
   const c=DB.conselhos.find(z=>z.id===u.conselhoId);const l=DB.licencas.find(z=>z.id===u.licencaId);if(!c||!l||l.status!=='ativa')return toast('Sua licença está bloqueada. Fale com a rcmsistemas.');if(l.validade<hoje())return toast('Sua licença venceu em '+fData(l.validade)+'. Fale com a rcmsistemas para renovar.');
-  DB.falhas=0;S.sess={tipo:'cons',userId:u.id,conselhoId:c.id};DB.ultimoConselho=c.id;S.ultimo=Date.now();logG('Entrou no sistema',u.nome);salvar();irParaLugar()},
+  DB.falhas=0;S.sess={tipo:'cons',userId:u.id,conselhoId:c.id};DB.ultimoConselho=c.id;S.ultimo=Date.now();logG('Entrou no sistema',u.nome);salvar();irParaLugar();nvAoEntrar(u,f.s.value)},
+ nvLigar:async f=>{const u=userAt();if(await sha(u.salt+f.s.value)!==u.hash)return toast('A senha não confere com a sua senha do app.');const email=f.email.value.trim().toLowerCase(),cod=f.cod.value.trim().toUpperCase();
+  try{const r=await nvCriarConta(email,f.s.value);if(r.session){NV.uid=r.user.id;await nvConcluirLigacao(u,cod,email);modal('');return render()}nvMeta().pendente={userId:u.id,email,codigo:cod};salvarLocal();modal('');render();toast('Enviamos uma mensagem para '+email+'. Clique no link de confirmação e depois em "Já confirmei".',9000)}
+  catch(e){if(/already/i.test(String(e?.message))){try{await nvEntrar(email,f.s.value);await nvConcluirLigacao(u,cod,email);modal('');return render()}catch(e2){return toast(nvMsgErro(e2),7000)}}toast(nvMsgErro(e),7000)}},
+ nvConfirmado:async f=>{const u=userAt();const n=nvMeta();if(!n.pendente)return modal('');try{await nvEntrar(n.pendente.email,f.s.value);await nvConcluirLigacao(u,n.pendente.codigo,n.pendente.email);modal('');render()}catch(e){toast(nvMsgErro(e),7000)}},
+ nvEntrarAparelho:f=>nvEntrarAparelho(f),
+ nvCriarComCodigo:async f=>{if(f.s1.value!==f.s2.value)return toast('As senhas não conferem.');if(!senhaOk(f.s1.value))return toast(MSG_SENHA);if(digitos(f.cpf.value).length!==11)return toast('Confira o CPF (11 números).');
+  const email=f.email.value.trim().toLowerCase();const pend={email,codigo:f.cod.value.trim().toUpperCase(),nome:f.nome.value.trim(),cpf:f.cpf.value.trim()};
+  try{const r=await nvCriarConta(email,f.s1.value);nvMeta().pendenteNovo=pend;salvarLocal();if(r.session){const ff={email:{value:email},s:{value:f.s1.value}};return nvEntrarAparelho(ff)}render();toast('Conta criada. Abra o e-mail '+email+', clique no link de confirmação e depois entre com o e-mail e a senha.',9000)}catch(e){toast(nvMsgErro(e),7000)}},
+ nvNovaSenha:async f=>{if(f.s1.value!==f.s2.value)return toast('As senhas não conferem.');if(!senhaOk(f.s1.value))return toast(MSG_SENHA);const {error}=await NV.cli.auth.updateUser({password:senhaServidor(f.s1.value)});if(error)return toast(nvMsgErro(error),6000);const u=DB.users.find(z=>z.uid===NV.uid);if(u){u.salt=uid();u.hash=await sha(u.salt+f.s1.value);salvarLocal()}modal('');toast('Senha nova salva. Use-a para entrar.',6000)},
  ativar:async f=>{const codDig=f.cod.value.toUpperCase().replace(/[^A-Z0-9-]/g,'');const l=DB.licencas.find(z=>z.codigo.toUpperCase()===codDig);if(!l)return toast('Código de licença inválido.');if(l.userId&&!l.demo)return toast('Este código já foi usado. Cada licença vale para um conselheiro.');if(l.status!=='ativa')return toast('Licença bloqueada. Fale com a rcmsistemas.');if(l.validade<hoje())return toast('Esta licença venceu. Fale com a rcmsistemas.');const c=DB.conselhos.find(z=>z.id===l.conselhoId);if(!c)return toast('Conselho da licença não encontrado.');
   if(f.s1.value!==f.s2.value)return toast('As senhas não conferem.');if(!senhaOk(f.s1.value))return toast(MSG_SENHA);if(digitos(f.cpf.value).length!==11)return toast('Confira o CPF (11 números).');if(DB.users.some(u=>digitos(u.cpf)===digitos(f.cpf.value)))return toast('Este CPF já tem acesso. Use "Entrar".');
   const salt=uid();const u={id:uid(),conselhoId:c.id,licencaId:l.id,nome:f.nome.value.trim(),cpf:f.cpf.value.trim(),email:f.email.value.trim(),salt,hash:await sha(salt+f.s1.value),ativo:true,criado:agora()};DB.users.push(u);if(!l.demo)l.userId=u.id;
@@ -1522,7 +1757,7 @@ const FORM={
  admNome:f=>{const u=DB.users.find(z=>z.id===S.nomeUser);const ant=u.nome;u.nome=f.nome.value.trim();if(f.ne)u.nomeEscala=f.ne.value;logG(`Alterou o nome de ${ant} para ${u.nome}`);salvar();modal('');render();toast('Nome atualizado.')},
  meuEmail:f=>{const u=userAt();u.email=f.email.value.trim();logG('Atualizou o e-mail');salvar();toast('E-mail salvo.')},
  admConselho:f=>{const c=novoConselho({cidade:f.cidade.value.trim(),uf:f.uf.value.trim().toUpperCase(),telefone:f.tel.value.trim()});DB.conselhos.push(c);addExemplos(c);logG('Criou o Conselho de '+c.cidade);salvar();modal('');render();toast('Conselho criado. Agora gere as licenças dos conselheiros.',5000)},
- admLic:f=>{const c=DB.conselhos.find(z=>z.id===S.licConselho);const l={id:uid(),codigo:gerarCodigo(c.cidade),conselhoId:c.id,comprador:f.comp.value.trim(),validade:f.val.value,status:'ativa',demo:false,userId:null,criado:agora()};DB.licencas.push(l);logG(`Gerou licença ${l.codigo} para ${l.comprador}`);salvar();modal(`<h2>Licença gerada</h2><p style="margin:0">Envie este código para <b>${esc(l.comprador)}</b>:</p><p style="font:700 26px Archivo;margin:0">${esc(l.codigo)}</p><p class="small mut" style="margin:0">Válida até ${fData(l.validade)}. Ele usa em "Primeiro acesso".</p><button class="btn pri" data-act="fechar">Pronto</button>`);render()},
+ admLic:f=>{const c=DB.conselhos.find(z=>z.id===S.licConselho);const l={id:uid(),codigo:gerarCodigo(c.cidade),conselhoId:c.id,comprador:f.comp.value.trim(),validade:f.val.value,status:'ativa',demo:false,userId:null,criado:agora()};DB.licencas.push(l);logG(`Gerou licença ${l.codigo} para ${l.comprador}`);salvar();nvLicencaServidor(l);modal(`<h2>Licença gerada</h2><p style="margin:0">Envie este código para <b>${esc(l.comprador)}</b>:</p><p style="font:700 26px Archivo;margin:0">${esc(l.codigo)}</p><p class="small mut" style="margin:0">Válida até ${fData(l.validade)}. Ele usa em "Primeiro acesso".</p><button class="btn pri" data-act="fechar">Pronto</button>`);render()},
  transferir:f=>{const de=S.transfDe,para=f.para.value;let n=0;DB.casos.forEach(x=>{if(x.donoId===de){x.donoId=para;x.log.push({data:agora(),nome:'Administrador',acao:'Caso transferido ao sucessor (fim de mandato)',aparelho:aparelho()});n++}});const u=DB.users.find(z=>z.id===de);u.ativo=false;logG(`Transferiu ${n} caso(s) de ${u.nome}`);salvar();modal('');render();toast(n+' caso(s) transferido(s).')}
 };
 const CHANGE={
@@ -1567,7 +1802,8 @@ document.addEventListener('keydown',e=>{S.ultimo=Date.now();if(e.key==='Escape'&
  (DB.casos||[]).forEach(x=>{try{garantirSintese(x)}catch(e){}if(x.denunciante)x.denunciante=null;(x.audios||[]).forEach(a=>{if(x.tipoAt!=='pedido'&&a.quem==='denunciante')a.cofre=true})});
  Object.values(DB.rascunhos||{}).forEach(r=>{if(r&&r.dados){delete r.dados.dn_nome;delete r.dados.dn_contato}});
  DB.conselhos.forEach(c=>{if(c.logo==null&&c.codigo==='CURUCA-2026')c.logo=LOGO_DEF;if(c.emblema==null&&c.codigo==='CURUCA-2026')c.emblema=EMB_DEF});
- S.view=DB.admin?'capa':'setup';salvar();render();ligarRecursos()})();
+ S.view=(DB.admin||DB.nuvem?.ativo)?'capa':'setup';salvarLocal();render();ligarRecursos();
+ if(nvAtivo()||/access_token|type=recovery|type=signup/.test(location.hash))nvCliente().then(async()=>{if(NV.uid){try{await nvBuscarMembro()}catch(e){}}if(location.hash.includes('access_token'))history.replaceState(null,'',location.pathname);if(/type=signup/.test(location.hash+'')||NV.uid&&nvMeta().pendente)toast('E-mail confirmado. Entre no app com o seu CPF e senha para concluir.',8000)}).catch(()=>{})})();
 }
 </script>
 </body>
