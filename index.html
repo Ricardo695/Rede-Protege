@@ -517,7 +517,8 @@ function telaCaso(){const x=casoAtual();if(!x){S.view='casos';return telaCasos()
  ${navEtapas(ETAPAS.findIndex(([k])=>k===S.tab))}
  <div class="tabs" role="tablist">${tabs.map(([k,t],i)=>`<button class="${S.tab===k?'on':''}" data-act="tab" data-v="${k}" role="tab" aria-selected="${S.tab===k}">${i+1}. ${t}</button>`).join('')}</div>
  ${S.tab!=='resumo'?`<button class="btn sm" style="align-self:flex-start;border:2px solid var(--navy);font-weight:700" data-act="tab" data-v="resumo">${ic('back',18)} Voltar à primeira página (dados do atendimento)</button>`:`<p class="small mut" style="margin:0">Você está na primeira página do caso: os dados do atendimento. Confira, corrija e siga pelas abas acima.</p>`}
- ${body(x)}`}
+ ${body(x)}
+ <div style="margin-top:8px">${navEtapas(ETAPAS.findIndex(([k])=>k===S.tab))}</div>`}
 
 function tabGuia(x){const orgs=orgaosDoConselho();
  if(!x.tipos.length)return `<div class="note warn">Marque a situação do caso na aba <b>Cadastros</b> para ver como agir.</div>${blocoIAGuia()}`;
