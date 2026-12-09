@@ -101,6 +101,22 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
  .side button.on{background:var(--soft);color:var(--navy2);font-weight:700}
  .bnav{display:none}.main{padding-bottom:0}
 }
+#duvFab{position:fixed;right:14px;bottom:88px;z-index:7;display:flex;align-items:center;gap:6px;background:var(--navy);color:#fff;border:0;border-radius:99px;padding:10px 16px;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(23,48,94,.35);cursor:pointer}
+#duv{position:fixed;left:0;right:0;bottom:64px;height:62vh;z-index:40;background:var(--card);border-top:2px solid var(--navy);border-radius:16px 16px 0 0;box-shadow:0 -8px 24px rgba(10,16,30,.25);display:flex;flex-direction:column}
+#duv[hidden],#duvFab[hidden]{display:none!important}
+.duv-cab{display:flex;align-items:center;gap:6px;padding:10px 12px;background:var(--navy);color:#fff;border-radius:14px 14px 0 0}
+.duv-cab .btn{min-height:36px;padding:0 10px}
+.duv-msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.duv-m{padding:10px 12px;border-radius:12px;font-size:15px;line-height:1.45;max-width:94%;overflow-wrap:anywhere}
+.duv-m.eu{align-self:flex-end;background:#17305E;color:#fff}
+.duv-m.ia{align-self:flex-start;background:var(--soft);color:var(--ink)}
+.duv-m.erro{background:light-dark(#FDECEA,#4A1C1C)}
+.duv-in{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:flex-end}
+.duv-in textarea{flex:1;resize:vertical;min-height:48px;max-height:30vh}
+@media(min-width:900px){#duvFab{bottom:22px;right:22px}#duv{left:auto;top:0;bottom:0;width:400px;height:auto;border-top:0;border-left:2px solid var(--navy);border-radius:0;box-shadow:-8px 0 24px rgba(10,16,30,.18)}.duv-cab{border-radius:0}body.duv-on .shell{margin-right:400px}}
+.hoje-data{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--navy);color:#fff;border-radius:14px;padding:8px 16px;line-height:1.15;min-width:150px}
+.hoje-data span{font-size:12px;font-weight:600;opacity:.9}.hoje-data b{font:700 24px Archivo,sans-serif;letter-spacing:.5px}
+.btn.quebra{white-space:normal;text-align:center;line-height:1.3;padding:10px 16px;height:auto}
 .plantao{display:flex;align-items:center;gap:8px;border:1.5px solid #B54708;background:light-dark(#FFF4E0,#46300E);color:light-dark(#8A3B00,#FFD18A);border-radius:12px;min-height:46px;padding:4px 12px;cursor:pointer;text-align:left;max-width:52vw}
 .plantao.ok{border-color:#2F855A;background:light-dark(#E6F4EA,#183A26);color:light-dark(#1F6B3E,#9BE3B5)}
 .plantao span{display:flex;flex-direction:column;line-height:1.15;min-width:0}.plantao small{font-size:11px;font-weight:600}.plantao b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -360,7 +376,7 @@ function telaSetup(){return `<div class="capa"><div class="capa-in" style="justi
   <button class="btn pri">Criar administrador</button>
   <p class="small mut" style="margin:0">Já deixamos o Conselho Tutelar de Curuçá cadastrado como exemplo, com o código de demonstração <b>CURUCA-2026</b>.</p>
  </form>
- <button class="btn" style="margin-top:14px;width:100%" data-act="ir" data-v="nuvemEntrar">Sou conselheiro e já tenho conta no servidor</button></div></div>`}
+ <button class="btn quebra" style="margin-top:14px;width:100%" data-act="ir" data-v="nuvemEntrar">Sou conselheiro e já tenho conta no servidor</button><button class="btn ghost sm quebra" style="margin-top:8px;width:100%;color:#fff" data-act="ir" data-v="adminLogin">Sou o administrador: entrar pela conta do servidor</button></div></div>`}
 
 function telaCapa(){const c=Cx();const tel=c.telefone||'';
  const emg=c.emerg.map(e=>{const n=e.local||e.geral;return `<div class="emg"><span class="t"><b style="font-size:15px">${esc(e.nome)}</b><span>${esc(e.geral)}${e.local?' · local: '+esc(e.local):''}</span></span>
@@ -392,8 +408,8 @@ function telaLogin(){const c=Cx();return `<div style="min-height:100vh;display:f
   <button type="button" class="btn ghost sm" style="align-self:flex-end" data-act="esqueci">Esqueci minha senha</button>
   <button class="btn pri">Entrar</button>
  </form>
- <button class="btn" data-act="ir" data-v="ativar">Primeiro acesso? Usar código de ativação</button>
- ${nvAtivo()?'<button class="btn" data-act="ir" data-v="nuvemEntrar">Primeira vez neste aparelho? Entrar com a conta do servidor</button>':''}
+ <button class="btn quebra" data-act="ir" data-v="ativar">Primeiro acesso? Usar código de ativação</button>
+ ${nvAtivo()?'<button class="btn quebra" data-act="ir" data-v="nuvemEntrar">Primeira vez neste aparelho? Entrar com a conta do servidor</button>':''}
  <div class="row small mut" style="justify-content:center">${ic('lock',14)} Cada acesso fica registrado · LGPD</div>
  <button class="btn ghost sm" data-act="ir" data-v="adminLogin">Acesso do administrador (RCMsistemas)</button>
  </div></div>`}
@@ -412,9 +428,11 @@ function telaAtivar(){return `<div style="min-height:100vh;display:flex;justify-
  </form></div></div>`}
 
 function telaAdminLogin(){return `<div class="capa"><div class="capa-in" style="justify-content:center">
- <button class="btn ghost sm" style="align-self:flex-start;color:#fff;padding:0" data-act="ir" data-v="login">${ic('back',18,'#fff')} Voltar</button>
+ <button class="btn ghost sm" style="align-self:flex-start;color:#fff;padding:0" data-act="ir" data-v="${DB.admin||nvAtivo()?'login':'setup'}">${ic('back',18,'#fff')} Voltar</button>
  <div class="row">${RCM.replace('width="18" height="18"','width="40" height="40"')}<h1 style="color:#fff">Administrador</h1></div>
- <form data-form="adminLogin" class="stack card" style="color:var(--ink)"><label class="f">Senha do administrador<input type="password" name="s" required autocomplete="current-password"></label><button class="btn pri">Entrar no painel</button></form>
+ ${DB.admin?`<form data-form="adminLogin" class="stack card" style="color:var(--ink)"><h2 style="margin:0">Com a senha deste aparelho</h2><label class="f">Senha do administrador<input type="password" name="s" required autocomplete="current-password"></label><button class="btn pri">Entrar no painel</button></form>`:''}
+ <form data-form="adminServidor" class="stack card" style="color:var(--ink)"><h2 style="margin:0">Com a conta de administrador do servidor</h2><p class="small mut" style="margin:0">Funciona em qualquer celular ou computador com internet. Use o e-mail e a senha (mínimo 6 caracteres) da <b>conta de administrador do servidor</b>, que não é a mesma da sua conta de conselheiro.</p>
+  <label class="f">E-mail do administrador<input type="email" name="email" required autocomplete="username" value="${esc(nvMeta().adminEmail||'')}"></label><label class="f">Senha do servidor<input type="password" name="s" required minlength="6" autocomplete="current-password"></label><button class="btn ${DB.admin?'':'pri'}">Entrar no painel pelo servidor</button></form>
  </div></div>`}
 
 function moldura(conteudo,v){
@@ -429,6 +447,8 @@ function moldura(conteudo,v){
 
 /* ---------- Início ---------- */
 function statusEnc(e){if(e.status==='atendido')return ['Atendido','green'];if(e.prazo<hoje())return ['Atrasado','red'];if(e.status==='recebido')return ['Recebido','amber'];return ['Aguardando','amber']}
+const DSEM_LONGO=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+function dataHojeHTML(){const d=new Date();return `<div class="hoje-data" role="note" aria-label="Data de hoje"><span>Hoje · ${DSEM_LONGO[d.getDay()]}</span><b>${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}</b></div>`}
 function telaInicio(){const u=userAt(),c=Cx(),cs=meusCasos(),ab=cs.filter(x=>x.status==='aberto');
  const encs=ab.flatMap(x=>x.encaminhamentos.map(e=>({e,x})));
  const atras=encs.filter(({e})=>e.status!=='atendido'&&e.prazo<hoje()), vence=encs.filter(({e})=>e.status!=='atendido'&&e.prazo>=hoje()&&e.prazo<=somaDias(hoje(),2));
@@ -437,7 +457,7 @@ function telaInicio(){const u=userAt(),c=Cx(),cs=meusCasos(),ab=cs.filter(x=>x.s
  return `<div class="card" style="display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center">
   ${logoHTML(c,"max-width:100%;max-height:70px;width:auto")}
   <span class="small mut">${esc(c.leis)}</span></div>
- <div><p class="mut" style="margin:0">${saud},</p><h1>${esc(u?.nome||'')}</h1><p class="mut" style="margin:2px 0 0">Conselheiro(a) Tutelar · ${esc(c.cidade)} – ${esc(c.uf)}</p></div>
+ <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px"><div><p class="mut" style="margin:0">${saud},</p><h1>${esc(u?.nome||'')}</h1><p class="mut" style="margin:2px 0 0">Conselheiro(a) Tutelar · ${esc(c.cidade)} – ${esc(c.uf)}</p></div>${dataHojeHTML()}</div>
  ${cardPlantao()}
  ${DB.rascunhos?.[S.sess?.userId]?`<div class="note row" style="justify-content:space-between;border:2px solid var(--navy2)"><span><b>Atendimento não terminado</b><br><span class="small">Começado em ${fData(DB.rascunhos[S.sess.userId].em)}. Está tudo salvo.</span></span><span class="row"><button class="btn pri sm" data-act="ir" data-v="novo">Continuar</button><button class="btn sm" data-act="descartarRascunho">Descartar</button></span></div>`:''}
  <button class="btn pri" style="min-height:62px;font-size:18px;border-radius:16px" data-act="ir" data-v="novo">${ic('plus',24,'#fff')} Novo atendimento</button>
@@ -764,7 +784,7 @@ function telaAdmin(){return `<h1>Painel do administrador</h1>
  ${DB.conselhos.map(c=>{const us=DB.users.filter(u=>u.conselhoId===c.id);const nc=DB.casos.filter(x=>x.conselhoId===c.id).length;const ls=DB.licencas.filter(l=>l.conselhoId===c.id);
   return `<div class="card stack"><div class="row" style="justify-content:space-between"><div><h2>${esc(c.nome)} – ${esc(c.cidade)}/${esc(c.uf)}</h2><p class="small mut" style="margin:4px 0 0">${nc} caso(s) · ${us.length} conselheiro(s) · ${ls.filter(l=>l.status==='ativa'&&l.validade>=hoje()).length} licença(s) em dia</p></div>
    <button class="btn sm" data-act="admConselheiros" data-id="${c.id}">Conselheiros deste Conselho (${listaConselheiros(c).length})</button><button class="btn pri sm" data-act="admNovaLic" data-id="${c.id}">${ic('plus',18,'#fff')} Nova licença de conselheiro</button></div>
-   ${ls.length?`<div class="scroll"><table><tr><th>Comprador</th><th>Código</th><th>Válida até</th><th>Situação</th><th>Ações</th></tr>${ls.map(l=>{const u=DB.users.find(z=>z.id===l.userId);const venc=l.validade<hoje();return `<tr><td>${esc(l.comprador)}${u?'<br><span class="small mut">'+esc(u.nome)+'</span>':l.demo?'':'<br><span class="small mut">ainda não ativada</span>'}</td><td><b>${esc(l.codigo)}</b></td><td style="white-space:nowrap">${fData(l.validade)}</td><td><span class="tag ${l.status==='ativa'&&!venc?'green':'red'}">${l.status!=='ativa'?'Bloqueada':venc?'Vencida':'Em dia'}</span></td><td><div class="row" style="gap:6px"><button class="btn sm" data-act="admLicStatus" data-id="${l.id}">${l.status==='ativa'?'Bloquear':'Liberar'}</button><button class="btn sm" data-act="admLicRenovar" data-id="${l.id}" data-d="30">+30 dias</button><button class="btn sm" data-act="admLicRenovar" data-id="${l.id}" data-d="365">+1 ano</button></div></td></tr>`}).join('')}</table></div>`:'<p class="small mut" style="margin:0">Nenhuma licença gerada para este Conselho.</p>'}
+   ${ls.length?`<div class="scroll"><table><tr><th>Comprador</th><th>Código</th><th>Válida até</th><th>Situação</th><th>Ações</th></tr>${ls.map(l=>{const u=DB.users.find(z=>z.id===l.userId);const venc=l.validade<hoje();return `<tr><td>${esc(l.comprador)}${u?'<br><span class="small mut">'+esc(u.nome)+'</span>':l.demo?'':l.usada?'<br><span class="small mut">já usada no servidor</span>':'<br><span class="small mut">ainda não ativada</span>'}</td><td><b>${esc(l.codigo)}</b></td><td style="white-space:nowrap">${fData(l.validade)}</td><td><span class="tag ${l.status==='ativa'&&!venc?'green':'red'}">${l.status!=='ativa'?'Bloqueada':venc?'Vencida':'Em dia'}</span></td><td><div class="row" style="gap:6px"><button class="btn sm" data-act="admLicStatus" data-id="${l.id}">${l.status==='ativa'?'Bloquear':'Liberar'}</button><button class="btn sm" data-act="admLicRenovar" data-id="${l.id}" data-d="30">+30 dias</button><button class="btn sm" data-act="admLicRenovar" data-id="${l.id}" data-d="365">+1 ano</button></div></td></tr>`}).join('')}</table></div>`:'<p class="small mut" style="margin:0">Nenhuma licença gerada para este Conselho.</p>'}
    ${us.length?`<h3>Conselheiros</h3><div class="scroll"><table><tr><th>Conselheiro</th><th>CPF</th><th>Situação</th><th>Ações</th></tr>${us.map(u=>`<tr><td>${esc(u.nome)}</td><td>${esc(u.cpf)}</td><td>${u.ativo?'<span class="tag green">Ativo</span>':'<span class="tag">Inativo</span>'}</td><td><div class="row" style="gap:6px"><button class="btn sm" data-act="admUserAtivo" data-id="${u.id}">${u.ativo?'Desativar':'Ativar'}</button><button class="btn sm" data-act="admTransferir" data-id="${u.id}">Transferir casos</button><button class="btn sm" data-act="admNome" data-id="${u.id}">Editar nome</button><button class="btn sm" data-act="admResetSenha" data-id="${u.id}">Nova senha</button></div></td></tr>`).join('')}</table></div>`:''}</div>`}).join('')}
  <div class="card stack"><h2>Próxima etapa (produto final)</h2><p class="small" style="margin:0">Servidor com sincronização entre aparelhos, cobrança automática da licença pelo Mercado Pago, link para os órgãos confirmarem o recebimento e app instalável no seu domínio.</p></div>`}
 
@@ -775,7 +795,7 @@ const ACT={
  fechar:()=>modal(''),
  fecharFundo:(t,e)=>{if(e.target===t)modal('')},
  confirmarOk:()=>{const f=S.confirmFn;modal('');f&&f()},
- sair:()=>{if(S.sess)logG(S.sess.tipo==='admin'?'Saiu do painel':'Saiu do sistema');S.sess=null;salvarLocal();nvParar();go('capa')},
+ sair:()=>{if(S.sess)logG(S.sess.tipo==='admin'?'Saiu do painel':'Saiu do sistema');S.sess=null;duvZerar();salvarLocal();nvParar();go('capa')},
  esqueci:()=>modal(`<h2>Esqueci minha senha</h2><p style="margin:0">Por segurança, a senha só pode ser redefinida pelo administrador (RCMsistemas). Entre em contato com ele: uma senha provisória será gerada para você trocar no primeiro acesso.</p><button class="btn pri" data-act="fechar">Entendi</button>`),
  editarEmerg:()=>{if(!S.sess){toast('Entre no sistema para editar os números.');return go('login')}go('config')},
  localizacao:t=>{const c=Cx();const e=c.emerg.find(z=>z.id===t.dataset.id);S.emgAtual=e;
@@ -884,7 +904,7 @@ const ACT={
  admTransferir:t=>{const u=DB.users.find(z=>z.id===t.dataset.id);const outros=DB.users.filter(z=>z.conselhoId===u.conselhoId&&z.id!==u.id);const n=DB.casos.filter(x=>x.donoId===u.id).length;
   if(!outros.length)return modal(`<h2>Transferir casos</h2><p style="margin:0">O sucessor precisa ativar o acesso dele primeiro, com o código do Conselho.</p><button class="btn pri" data-act="fechar">Entendi</button>`);
   S.transfDe=u.id;modal(`<h2>Transferir casos (fim de mandato)</h2><p style="margin:0">${n} caso(s) de <b>${esc(u.nome)}</b> passam para o sucessor, que dá continuidade. Você não vê o conteúdo dos casos.</p><form data-form="transferir" class="stack"><label class="f">Sucessor<select name="para">${outros.map(z=>`<option value="${z.id}">${esc(z.nome)}</option>`).join('')}</select></label><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Transferir</button></div></form>`)},
- admConselheiros:t=>{const c=DB.conselhos.find(z=>z.id===t.dataset.id);S.admC=c.id;const l=listaConselheiros(c);const sug=Object.values(DB.escalas?.[c.id]||{}).flatMap(e=>e.sugeridos||[]);const base=l.length?l:[...new Set(sug)];modal(`<h2>Conselheiros deste Conselho</h2><p class="small mut" style="margin:0">Só estes nomes aparecem na escala, no rodízio e nas trocas. Só o administrador altera esta lista.</p><form data-form="admConselheiros" class="stack">${[0,1,2,3,4,5,6].map(i=>`<input type="text" name="n${i}" value="${esc(base[i]||'')}" placeholder="${i<5?(i+1)+'º conselheiro':'Suplente (opcional)'}" aria-label="Conselheiro ${i+1}">`).join('')}<div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Salvar lista</button></div></form>`)},
+ admConselheiros:t=>{const c=DB.conselhos.find(z=>z.id===t.dataset.id);S.admC=c.id;const l=listaConselheiros(c);const sug=Object.values(DB.escalas?.[c.id]||{}).flatMap(e=>e.sugeridos||[]);const base=l.length?l:[...new Set(sug)];modal(`<h2>Conselheiros deste Conselho</h2><p class="small mut" style="margin:0">Só estes nomes aparecem na escala, no rodízio e nas trocas. Só o administrador altera esta lista.</p><form data-form="admConselheiros" class="stack">${[0,1,2,3,4,5,6].map(i=>`<input type="text" name="n${i}" value="${esc(base[i]||'')}" placeholder="${i<5?(i+1)+'º conselheiro':'Suplente (opcional)'}" aria-label="Conselheiro ${i+1}">`).join('')}<h3 style="margin:8px 0 0">Equipe de apoio</h3><p class="small mut" style="margin:0">Aparecem na escala com a função, mas nunca ficam com o celular do plantão.</p>${[0,1,2,3].map(i=>{const a=listaApoio(c)[i]||{};return `<div class="row" style="gap:6px"><input type="text" name="ap${i}" value="${esc(a.nome||'')}" placeholder="Nome" aria-label="Apoio ${i+1}: nome" style="flex:1 1 120px"><input type="text" name="af${i}" value="${esc(a.funcao||'')}" placeholder="Função (ex.: motorista)" aria-label="Apoio ${i+1}: função" style="flex:1 1 140px"></div>`}).join('')}<div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Salvar lista</button></div></form>`)},
  admNome:t=>{const u=DB.users.find(z=>z.id===t.dataset.id);S.nomeUser=u.id;const c=DB.conselhos.find(z=>z.id===u.conselhoId);const l=listaConselheiros(c);const atual=u.nomeEscala||casarNome(u.nome,l);modal(`<h2>Editar nome do conselheiro</h2><p class="small mut" style="margin:0">Só o administrador pode alterar o nome. Ele aparece nos ofícios, relatórios e na escala.</p><form data-form="admNome" class="stack"><label class="f">Nome completo<input type="text" name="nome" required value="${esc(u.nome)}"></label>${l.length?`<label class="f">Nome dele na escala<select name="ne"><option value="">—</option>${l.map(n=>`<option ${n===atual?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}<div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Salvar nome</button></div></form>`)},
  apagarTestes:()=>confirmar('Apagar meus casos de teste','Todos os seus casos, áudios e documentos deste aparelho serão apagados. Use antes de começar a usar de verdade. Isso não pode ser desfeito.','Apagar tudo',async()=>{const meus=meusCasos();for(const x of meus){for(const a of x.audios)await idbDel('blobs',a.id);for(const sc of x.scans)await idbDel('blobs',sc.id)}if(nvAtivo()){const n=nvMeta();meus.filter(x=>x.donoId===S.sess.userId&&n.t['caso:'+x.id]).forEach(x=>n.apagar.push(x.id))}DB.casos=DB.casos.filter(x=>x.donoId!==S.sess.userId);if(DB.rascunhos)delete DB.rascunhos[S.sess.userId];logG('Apagou os casos de teste ('+meus.length+')');salvar();render();toast(meus.length+' caso(s) de teste apagado(s).')},true),
  admResetSenha:async t=>{const u=DB.users.find(z=>z.id===t.dataset.id);const tmp='RP-'+Math.random().toString(36).slice(2,8).toUpperCase();u.salt=uid();u.hash=await sha(u.salt+tmp);logG(`Gerou senha provisória para ${u.nome}`);salvar();modal(`<h2>Senha provisória</h2><p style="margin:0">Passe esta senha para <b>${esc(u.nome)}</b> e peça para trocar logo no primeiro acesso:</p><p style="font:700 24px Archivo;margin:0">${tmp}</p><button class="btn pri" data-act="fechar">Pronto</button>`)},
@@ -943,16 +963,16 @@ const nomeMes=m=>{const [y,mm]=m.split('-').map(Number);return MESES[mm-1]+' de 
 const diasDoMes=m=>{const [y,mm]=m.split('-').map(Number);const n=new Date(y,mm,0).getDate();return Array.from({length:n},(_,i)=>`${m}-${pad(i+1)}`)};
 const somaMes=(m,k)=>{const [y,mm]=m.split('-').map(Number);const d=new Date(y,mm-1+k,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`};
 function escalaDe(c,m){DB.escalas=DB.escalas||{};DB.escalas[c.id]=DB.escalas[c.id]||{};return DB.escalas[c.id][m]}
-function diaObj(v){let x;if(!v)return {cel:'',outros:[]};if(typeof v==='object')x={cel:v.cel||'',outros:(v.outros||[]).filter(Boolean)};else x=parseDia(String(v),listaConselheiros(Cx()));
- // dia com uma pessoa só (ou sem a marca CEL): a primeira pessoa do dia fica com o celular
- if(!x.cel&&x.outros?.length)x={cel:x.outros[0],outros:x.outros.slice(1)};return x}
+function diaObj(v){let x;if(!v)return {cel:'',outros:[],apoio:[]};const c=Cx();if(typeof v==='object')x={cel:v.cel||'',outros:(v.outros||[]).filter(Boolean),apoio:(v.apoio||[]).filter(Boolean)};else x=parseDia(String(v),listaConselheiros(c).concat(listaApoio(c).map(a=>a.nome)));
+ // equipe de apoio (serviços gerais, recepção, motorista) nunca fica com o celular; dia com um conselheiro só: ele fica com o celular
+ return separarEquipe(x,c)}
 function plantonista(dia=hoje()){const c=Cx();const e=escalaDe(c,mesDe(dia));return diaObj(e?.dias?.[dia]).cel}
 function botaoPlantao(){const p=plantonista();const temEsc=!!escalaDe(Cx(),mesDe(hoje()));
  return `<button class="plantao ${p?'ok':''}" data-act="escala" aria-label="Escala de plantão">${ic('tel',20)}<span><small>${p?'Plantão hoje · celular':temEsc?'Plantão hoje':'Escala de '+MESES[new Date().getMonth()]}</small><b>${p?esc(p):temEsc?'ninguém na escala':'Enviar escala'}</b></span></button>`}
 function cardPlantao(){const c=Cx();const e=escalaDe(c,mesDe(hoje()));const dh=diaObj(e?.dias?.[hoje()]);const am=plantonista(somaDias(hoje(),1));const ti=e?.trocas?.[hoje()];
  const ped=pedidosParaMim();
  const avisos=ped.map(pd=>`<div class="note row" style="justify-content:space-between;border:2px solid #B54708"><span><b>${esc(pd.de)}</b> pediu para trocar o plantão (celular) de <b>${fData(pd.dia1)}</b> com você${pd.dia2?` — você fica com ${fData(pd.dia1)} e ${esc(pd.de)} fica com ${fData(pd.dia2)}`:` — você assume ${fData(pd.dia1)}`}.</span><span class="row"><button class="btn pri sm" data-act="trocaResp" data-m="${pd.mes}" data-id="${pd.id}" data-v="ok">Confirmar</button><button class="btn sm" data-act="trocaResp" data-m="${pd.mes}" data-id="${pd.id}" data-v="nao">Recusar</button></span></div>`).join('');
- return avisos+(dh.cel?`<div class="card" style="display:flex;gap:14px;align-items:center;border:2px solid #2F855A"><span class="ico-c" style="background:#2F855A">${ic('tel',26,'#fff')}</span><span style="flex:1"><span class="small mut">De plantão hoje · com o celular</span><br><b style="font:700 22px Archivo,sans-serif">${esc(dh.cel)}</b>${ti?`<br><span class="small" style="color:#B54708">Trocado com ${esc(ti.de)}</span>`:''}${dh.outros.length?`<br><span class="small mut">Também de plantão: ${dh.outros.map(esc).join(', ')}</span>`:''}${am?`<br><span class="small mut">Amanhã com o celular: ${esc(am)}</span>`:''}</span><button class="btn sm" data-act="escala">Ver escala</button></div>`
+ return avisos+(dh.cel?`<div class="card" style="display:flex;gap:14px;align-items:center;border:2px solid #2F855A"><span class="ico-c" style="background:#2F855A">${ic('tel',26,'#fff')}</span><span style="flex:1"><span class="small mut">De plantão hoje · com o celular</span><br><b style="font:700 22px Archivo,sans-serif">${esc(dh.cel)}</b>${ti?`<br><span class="small" style="color:#B54708">Trocado com ${esc(ti.de)}</span>`:''}${dh.outros.length?`<br><span class="small mut">Também de plantão: ${dh.outros.map(esc).join(', ')}</span>`:''}${dh.apoio.length?`<br><span class="small mut">Equipe de apoio: ${apoioTxt(dh.apoio,c)}</span>`:''}${am?`<br><span class="small mut">Amanhã com o celular: ${esc(am)}</span>`:''}</span><button class="btn sm" data-act="escala">Ver escala</button></div>`
  :`<div class="note warn row" style="justify-content:space-between"><span>Ainda não há plantonista definido para hoje. Envie a foto da escala de ${MESES[new Date().getMonth()]}.</span><button class="btn sm" data-act="escala">Enviar escala</button></div>`)}
 /* --- Escala: enquadramento automático do papel --- */
 async function bitmapDe(blob){return await createImageBitmap(blob)}
@@ -1015,11 +1035,25 @@ ACT.escFotoOriginal=async()=>{const c=Cx(),m=S.escMes,e=escalaDe(c,m);if(!e.foto
 
 /* --- Escala: nomes, histórico e trocas --- */
 function registrarEsc(e,acao){e.historico=e.historico||[];e.historico.push({em:agora(),por:userAt()?.nome||'—',acao})}
-function semAcento(t){return String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase()}
+function semAcentoUp(t){return String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase()}
 function lev(a,b){const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);const d=Array.from({length:m+1},(_,i)=>[i]);for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
-function casarNome(frag,lista){const f=semAcento(frag).replace(/[^A-Z ]/g,' ').trim();if(!f)return '';const t=f.split(/\s+/)[0];let melhor='',nota=0;
- for(const n of lista){const nt=semAcento(n).split(/\s+/)[0];let r=1-lev(t,nt)/Math.max(t.length,nt.length);if(nt.startsWith(t)&&t.length>=3)r=Math.max(r,0.85);if(semAcento(n).includes(f)&&f.length>=3)r=Math.max(r,0.9);if(r>nota){nota=r;melhor=n}}
- return nota>=0.7?melhor:''}
+function limpoNome(frag){return semAcentoUp(frag).replace(/[^A-Z ]/g,' ').replace(/\s+/g,' ').trim()}
+function notaNome(f,n){const t=f.split(/\s+/)[0];const nt=semAcentoUp(n).split(/\s+/)[0];if(!t||!nt)return 0;let r=1-lev(t,nt)/Math.max(t.length,nt.length);if(nt.startsWith(t)&&t.length>=3)r=Math.max(r,0.85);if(semAcentoUp(n).includes(f)&&f.length>=3)r=Math.max(r,0.9);return r}
+function melhorNome(frag,lista){const f=limpoNome(frag);let melhor='',nota=0;if(!f)return {nome:'',nota:0};for(const n of lista){const r=notaNome(f,n);if(r>nota){nota=r;melhor=n}}return {nome:melhor,nota}}
+function casarNome(frag,lista){const m=melhorNome(frag,lista);return m.nota>=0.7?m.nome:''}
+/* Equipe do Conselho: conselheiros do mandato e equipe de apoio (com função). A equipe de apoio nunca fica com o celular do plantão. */
+const EQUIPE_CURUCA={cons:['Luciene','Ricardo','Isaías','Alex','Thyago'],apoio:[{nome:'Juci',funcao:'serviços gerais'},{nome:'Rafa',funcao:'recepcionista'},{nome:'Kalebe',funcao:'motorista'}]};
+function listaApoio(c){return (c?.apoio||[]).filter(a=>a&&a.nome)}
+function apoioDe(n,c=Cx()){const l=listaApoio(c);if(!n||!l.length)return null;const nm=casarNome(n,l.map(a=>a.nome));return nm?l.find(a=>a.nome===nm):null}
+function classificar(n,c=Cx()){const lc=listaConselheiros(c),la=listaApoio(c);const mc=melhorNome(n,lc),ma=melhorNome(n,la.map(a=>a.nome));
+ if(ma.nota>=0.7&&ma.nota>mc.nota)return {apoio:la.find(a=>a.nome===ma.nome),nome:ma.nome};return {nome:mc.nota>=0.7?mc.nome:String(n||'').trim()}}
+function nomeCons(n,c=Cx()){return classificar(n,c).nome}
+function separarEquipe(x,c=Cx()){const ap=[],cs=[];let cel='';
+ const pos=(n,ehCel)=>{if(!n)return;const k=classificar(n,c);if(!k.nome)return;if(k.apoio){if(!ap.includes(k.apoio.nome))ap.push(k.apoio.nome);return}if(ehCel&&!cel)cel=k.nome;else if(!cs.includes(k.nome))cs.push(k.nome)};
+ pos(x.cel,true);(x.outros||[]).forEach(n=>pos(n,false));(x.apoio||[]).forEach(n=>{const k=classificar(n,c);const nm=k.apoio?k.apoio.nome:String(n).trim();if(nm&&!ap.includes(nm))ap.push(nm)});
+ if(!cel&&cs.length)cel=cs.shift();return {cel,outros:cs.filter(o=>o!==cel),apoio:ap}}
+function apoioTxt(l,c=Cx()){return (l||[]).map(n=>{const a=apoioDe(n,c);return esc(n)+(a?.funcao?` (${esc(a.funcao)})`:'')}).join(', ')}
+function migrarEquipe(){let m=false;(DB.conselhos||[]).forEach(c=>{if(c.equipeV1||!/CURUCA/.test(semAcentoUp(c.cidade)))return;c.conselheiros=EQUIPE_CURUCA.cons.slice();c.apoio=EQUIPE_CURUCA.apoio.map(a=>Object.assign({},a));c.equipeV1=1;m=true});return m}
 function partesDia(str){return String(str||'').split(/[\/,;+\n]|\s+e\s+/i).map(x=>x.trim()).filter(Boolean)}
 function limparNome(x){return x.replace(/[-–]\s*(cel(ular)?|base|sobreaviso)\b.*$/i,'').replace(/\b(cel(ular)?|base)\b/ig,'').replace(/[-–]+$/,'').trim()}
 function parseDia(str,lista){const ps=partesDia(str);let cel='';const outros=[];
@@ -1030,14 +1064,14 @@ function nomesSugeridos(e){const cont={};Object.values((e&&(e.original||e.dias))
  return Object.entries(cont).sort((a,b)=>b[1]-a[1]).map(([n])=>n).slice(0,7)}
 function nomesDaEscala(c,e){const l=listaConselheiros(c);return l.length?l:nomesSugeridos(e)}
 function meuNomeEscala(){const u=userAt();if(!u)return '';const c=Cx();if(u.nomeEscala&&listaConselheiros(c).includes(u.nomeEscala))return u.nomeEscala;return casarNome(u.nome,listaConselheiros(c))}
-function normalizarEscala(e){if(!e)return;['dias','original','rascunhoDias'].forEach(k=>{if(e[k]){const o={};Object.entries(e[k]).forEach(([d,v])=>{const x=diaObj(v);if(x.cel||x.outros.length)o[d]=x});e[k]=o}})}
-function plantaoInfo(dia){const c=Cx();const e=escalaDe(c,mesDe(dia));if(!e)return null;const x=diaObj(e.dias?.[dia]);const t=e.trocas?.[dia];return x.cel?{nome:x.cel,outros:x.outros,troca:t}:null}
+function normalizarEscala(e){if(!e)return;['dias','original','rascunhoDias'].forEach(k=>{if(e[k]){const o={};Object.entries(e[k]).forEach(([d,v])=>{const x=diaObj(v);if(x.cel||x.outros.length||x.apoio.length)o[d]=x});e[k]=o}})}
+function plantaoInfo(dia){const c=Cx();const e=escalaDe(c,mesDe(dia));if(!e)return null;const x=diaObj(e.dias?.[dia]);const t=e.trocas?.[dia];return x.cel?{nome:x.cel,outros:x.outros,apoio:x.apoio,troca:t}:null}
 function podeEditarDias(e){return S.sess?.tipo==='admin'||!e.original||e.pendenteOriginal||S.escEditarTroca===S.escMes}
-function pedidosParaMim(){const c=Cx();const eu=meuNomeEscala();if(!eu)return [];const out=[];Object.entries(DB.escalas?.[c.id]||{}).forEach(([m,e])=>(e.pedidos||[]).forEach(pd=>{if(pd.status==='pendente'&&pd.para===eu)out.push({...pd,mes:m})}));return out}
+function pedidosParaMim(){const c=Cx();const eu=meuNomeEscala();if(!eu)return [];const out=[];Object.entries(DB.escalas?.[c.id]||{}).forEach(([m,e])=>(e.pedidos||[]).forEach(pd=>{if(pd.status==='pendente'&&nomeCons(pd.para,c)===eu)out.push({...pd,mes:m})}));return out}
 function linhaDia(d,x,nomes,editar,t){const dt=new Date(...d.split('-').map((v,i)=>i===1?v-1:+v));const ehHoje=d===hoje();const rot=`${d.slice(8)}/${d.slice(5,7)} ${DSEM[dt.getDay()]}${ehHoje?' · hoje':''}`;
- if(!editar)return `<div class="esc-linha${ehHoje?' hoje':''}"><span class="small">${rot}</span><span>${x.cel?`<span class="cel">${ic('tel',14,'#fff')} ${esc(x.cel)}</span>`:'<span class="mut small">—</span>'}${x.outros.length?`<span class="small mut"> · ${x.outros.map(esc).join(', ')}</span>`:''}${t?`<br><span class="small" style="color:#B54708">Trocado com ${esc(t.de)} · ${esc(t.por)} · ${fData(t.em)}</span>`:''}</span></div>`;
+ if(!editar)return `<div class="esc-linha${ehHoje?' hoje':''}"><span class="small">${rot}</span><span>${x.cel?`<span class="cel">${ic('tel',14,'#fff')} ${esc(x.cel)}</span>`:'<span class="mut small">—</span>'}${x.outros.length?`<span class="small mut"> · ${x.outros.map(esc).join(', ')}</span>`:''}${x.apoio?.length?`<br><span class="small mut">Apoio: ${apoioTxt(x.apoio)}</span>`:''}${t?`<br><span class="small" style="color:#B54708">Trocado com ${esc(t.de)} · ${esc(t.por)} · ${fData(t.em)}</span>`:''}</span></div>`;
  return `<div class="esc-linha${ehHoje?' hoje':''}"><span class="small">${rot}</span><span class="stack" style="gap:6px"><label class="row" style="gap:6px"><span class="cel" aria-hidden="true">${ic('tel',14,'#fff')}</span><select name="c_${d}" aria-label="Com o celular em ${fData(d)}" style="flex:1"><option value="">—</option>${nomes.map(n=>`<option ${n===x.cel?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
-  <span class="row" style="gap:4px">${nomes.map(n=>`<label class="chip"><input type="checkbox" name="o_${d}" value="${esc(n)}" ${x.outros.includes(n)?'checked':''}>${esc(n.split(' ')[0])}</label>`).join('')}</span></span></div>`}
+  <span class="row" style="gap:4px">${nomes.map(n=>`<label class="chip"><input type="checkbox" name="o_${d}" value="${esc(n)}" ${x.outros.includes(n)?'checked':''}>${esc(n.split(' ')[0])}</label>`).join('')}</span>${listaApoio(Cx()).length?`<span class="row" style="gap:4px"><span class="small mut">Apoio:</span>${listaApoio(Cx()).map(a=>`<label class="chip"><input type="checkbox" name="a_${d}" value="${esc(a.nome)}" ${(x.apoio||[]).includes(a.nome)?'checked':''}>${esc(a.nome)} <span class="small mut">(${esc(a.funcao||'apoio')})</span></label>`).join('')}</span>`:''}</span></div>`}
 function modalEscala(){const c=Cx();const m=S.escMes||mesDe(hoje());const e0=escalaDe(c,m);if(e0)normalizarEscala(e0);const e=e0||{dias:{}};const nomes=nomesDaEscala(c,e);const lista=listaConselheiros(c);
  const diasForm=e.rascunhoDias||e.dias||{};const meses=Object.keys(DB.escalas?.[c.id]||{}).sort().reverse();const editar=podeEditarDias(e);const eu=meuNomeEscala();
  const meusDias=diasDoMes(m).filter(d=>diaObj(e.dias?.[d]).cel===eu&&d>=hoje());const pend=(e.pedidos||[]).filter(pd=>pd.status==='pendente');
@@ -1077,11 +1111,11 @@ function modalEscala(){const c=Cx();const m=S.escMes||mesDe(hoje());const e0=esc
  ${excl.length?`<details class="card" style="padding:14px"><summary style="cursor:pointer;font-weight:600;min-height:36px">Escalas excluídas (${excl.length})</summary><div class="stack" style="gap:6px;margin-top:8px">${excl.map((x,i)=>`<div class="row small" style="justify-content:space-between"><span style="text-transform:capitalize">${esc(nomeMes(x.mes))}</span><span class="mut">excluída por ${esc(x.por)} em ${fData(x.em)}</span><span class="row"><button class="btn sm" data-act="escRestaurar" data-i="${i}">Restaurar</button>${S.sess?.tipo==='admin'?`<button class="btn sm red" data-act="escApagarDeVez" data-i="${i}">Apagar de vez</button>`:''}</span></div>`).join('')}</div></details>`:''}`);
  if(e.imagemId)idbGet('blobs',e.imagemId).then(b=>{const box=$('#escImg');if(!box)return;if(!b){box.innerHTML='<p class="small mut" style="margin:0">Arquivo não encontrado neste aparelho.</p>';return}const u=URL.createObjectURL(b);box.innerHTML=b.type.startsWith('image')?`<img src="${u}" alt="Escala de plantão de ${esc(nomeMes(m))}" style="width:100%;border-radius:10px;border:1px solid var(--line);background:#fff">`:`<p class="small" style="margin:0">PDF da escala guardado (${Math.round(b.size/1024)} KB). Preencha os dias abaixo.</p>`})}
 function guardarEscalaForm(){const f=document.querySelector('[data-form="escala"]');if(!f)return null;if(!f.querySelector('[name^="c_"]'))return null;const d={};
- diasDoMes(S.escMes).forEach(dia=>{const cel=f.querySelector(`[name="c_${dia}"]`)?.value||'';const outros=[...f.querySelectorAll(`[name="o_${dia}"]:checked`)].map(i=>i.value).filter(n=>n!==cel);if(cel||outros.length)d[dia]={cel,outros}});return d}
+ diasDoMes(S.escMes).forEach(dia=>{const cel=f.querySelector(`[name="c_${dia}"]`)?.value||'';const outros=[...f.querySelectorAll(`[name="o_${dia}"]:checked`)].map(i=>i.value).filter(n=>n!==cel);const apoio=[...f.querySelectorAll(`[name="a_${dia}"]:checked`)].map(i=>i.value);if(cel||outros.length||apoio.length)d[dia]={cel,outros,apoio}});return d}
 ACT.escIrMes=t=>{S.escMes=t.dataset.m;S.escEditarTroca=null;modalEscala()};
 ACT.trocaNaLista=()=>{S.escEditarTroca=S.escMes;modalEscala();setTimeout(()=>{const f=document.querySelector('[data-form="escala"]');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})},60)};
 ACT.consultarPlantao=()=>{const d=$('#consDia').value;const box=$('#consRes');if(!d)return;const inf=plantaoInfo(d);const c=Cx();const e=escalaDe(c,mesDe(d));
- if(inf){box.innerHTML=`<div class="note small"><b>${fData(d)}</b> · com o celular: <b>${esc(inf.nome)}</b>${inf.outros.length?`<br>Também de plantão: ${inf.outros.map(esc).join(', ')}`:''}${inf.troca?`<br>Trocado com ${esc(inf.troca.de)} (${esc(inf.troca.por)}, ${fData(inf.troca.em)})`:''}${e?.em?`<br>Escala salva por ${esc(e.enviadoPor||'—')} em ${fData(e.em)}`:''}<br><button class="btn sm" data-act="escIrMes" data-m="${mesDe(d)}" style="margin-top:6px">Ver a escala desse mês</button></div>`;return}
+ if(inf){box.innerHTML=`<div class="note small"><b>${fData(d)}</b> · com o celular: <b>${esc(inf.nome)}</b>${inf.outros.length?`<br>Também de plantão: ${inf.outros.map(esc).join(', ')}`:''}${inf.apoio?.length?`<br>Equipe de apoio: ${apoioTxt(inf.apoio,c)}`:''}${inf.troca?`<br>Trocado com ${esc(inf.troca.de)} (${esc(inf.troca.por)}, ${fData(inf.troca.em)})`:''}${e?.em?`<br>Escala salva por ${esc(e.enviadoPor||'—')} em ${fData(e.em)}`:''}<br><button class="btn sm" data-act="escIrMes" data-m="${mesDe(d)}" style="margin-top:6px">Ver a escala desse mês</button></div>`;return}
  const ex=(DB.escalasExcluidas?.[c.id]||[]).filter(x=>x.mes===mesDe(d)).map(x=>({x,v:diaObj(x.dados?.dias?.[d])})).find(z=>z.v.cel);
  box.innerHTML=ex?`<div class="note warn small"><b>${fData(d)}</b> · consta em escala excluída: com o celular <b>${esc(ex.v.cel)}</b> (excluída por ${esc(ex.x.por)} em ${fData(ex.x.em)}).</div>`:`<div class="note warn small">Não há escala registrada para ${fData(d)}.</div>`};
 ACT.escala=()=>{S.escMes=mesDe(hoje());modalEscala()};
@@ -1117,13 +1151,13 @@ ACT.escalaIA=async()=>{const c=Cx(),m=S.escMes,e=escalaDe(c,m);const b=await idb
  DB.cfg=DB.cfg||{};const usarClaude=!!IA;if(!usarClaude&&!DB.cfg.chaveG){pedirChaveG(box);return}
  let seg=0;box.innerHTML='<div class="note small">Lendo a escala… <span id="escSeg">0</span> s (costuma levar menos de 30 segundos; se um modelo do Google demorar, o app tenta outro sozinho)</div>';const tick=setInterval(()=>{seg++;const el=document.getElementById('escSeg');if(el)el.textContent=seg;else clearInterval(tick)},1000);
  const nomes=listaConselheiros(c).length?listaConselheiros(c):DB.users.filter(u=>u.conselhoId===c.id).map(u=>u.nome);
- const prompt=`Esta imagem é a escala de plantão de um Conselho Tutelar do mês de ${nomeMes(m)}. Leia quem está de plantão em cada dia do mês. Em cada dia pode haver mais de um conselheiro; quem tem a marca "CEL" (celular) é o plantonista principal. Conselheiros conhecidos: ${nomes.join(', ')||'(não informado)'}. Responda SOMENTE com JSON no formato {"conselheiros":["Nome1","Nome2"],"dias":{"${m}-01":{"cel":"Nome","outros":["Nome"]}}} com todos os dias que conseguir ler. "conselheiros" é a lista dos nomes distintos de conselheiros que aparecem na escala, sem "CEL" ou "BASE". Se um dia não estiver claro, deixe de fora.`;
+ const apo=listaApoio(c);const prompt=`Esta imagem é a escala de plantão de um Conselho Tutelar do mês de ${nomeMes(m)}. Leia quem está de plantão em cada dia do mês. Em cada dia pode haver mais de um conselheiro; quem tem a marca "CEL" (celular) é o plantonista principal. Conselheiros conhecidos: ${nomes.join(', ')||'(não informado)'}.${apo.length?` A escala também traz a equipe de apoio, que NÃO é conselheiro e nunca fica com o celular: ${apo.map(a=>a.nome+' ('+(a.funcao||'apoio')+')').join(', ')}. Coloque essas pessoas em "apoio", nunca em "cel" ou "outros".`:''} Responda SOMENTE com JSON no formato {"conselheiros":["Nome1","Nome2"],"dias":{"${m}-01":{"cel":"Nome","outros":["Nome"],"apoio":["Nome"]}}} com todos os dias que conseguir ler, sem esquecer ninguém que aparece no dia. "conselheiros" é a lista dos nomes distintos de conselheiros que aparecem na escala, sem "CEL" ou "BASE" e sem a equipe de apoio. Se um dia não estiver claro, deixe de fora.`;
  try{let out;
   const b2=await reduzirImagem(b);if(usarClaude){try{out=await IA.json(prompt,{images:[b2],modelTier:'default'})}catch(x){const r=await IA(prompt,{images:[b2],modelTier:'default'});out=JSON.parse(r.text.replace(/^[^{]*/,'').replace(/[^}]*$/,''))}}
   else out=await lerComGoogle(DB.cfg.chaveG,b2,prompt);clearInterval(tick);
-  S.escPergunta=false;const sug=(out.conselheiros||[]).map(x=>String(x).trim()).filter(Boolean);e.sugeridos=sug;const lista=listaConselheiros(c).length?listaConselheiros(c):sug;const dias={};let n=0;
-  Object.entries(out.dias||{}).forEach(([d,v])=>{if(!d.startsWith(m)||!v)return;let x=typeof v==='object'?{cel:String(v.cel||''),outros:(v.outros||[]).map(String)}:parseDia(String(v),lista);
-   if(lista.length){x={cel:casarNome(x.cel,lista)||x.cel,outros:x.outros.map(o=>casarNome(o,lista)||o)}}x.outros=[...new Set(x.outros)].filter(o=>o&&o!==x.cel);if(!x.cel&&x.outros.length){x.cel=x.outros.shift()}if(x.cel||x.outros.length){dias[d]=x;n++}});
+  S.escPergunta=false;const sug=(out.conselheiros||[]).map(x=>String(x).trim()).filter(n=>n&&!classificar(n,c).apoio);e.sugeridos=sug;const lista=listaConselheiros(c).length?listaConselheiros(c):sug;const dias={};let n=0;
+  Object.entries(out.dias||{}).forEach(([d,v])=>{if(!d.startsWith(m)||!v)return;let x=typeof v==='object'?{cel:String(v.cel||''),outros:(v.outros||[]).map(String),apoio:(v.apoio||[]).map(String)}:diaObj(String(v));
+   x=separarEquipe(x,c);if(x.cel||x.outros.length||x.apoio.length){dias[d]=x;n++}});
   DB.escalas[c.id][m]=Object.assign(e,{dias,rascunhoDias:null,pendenteOriginal:true});registrarEsc(e,'Leitura automática da foto ('+n+' dias)');salvar();modalEscala();
   const nb=$('#escIA');if(nb)nb.innerHTML=`<div class="note small">Pronto: ${n} dia(s) preenchido(s). Confira a lista abaixo e toque em <b>Salvar escala</b>.</div>`;
  }catch(er){clearInterval(tick);const msg=String(er.message||'');
@@ -1570,7 +1604,7 @@ async function nvSync(){if(NV.rodando){NV.pendente=true;return}const u=userAt();
   await nvSyncArquivos(c,cid,n);
   NV.ultimo=new Date();NV.erro='';
  }catch(e){console.error('nuvem',e);NV.erro=nvMsgErro(e)}
- NV.rodando=false;if(mudou){salvarLocal();const ativo=document.activeElement;const digitando=ativo&&/INPUT|TEXTAREA|SELECT/.test(ativo.tagName)||ativo?.isContentEditable;if(!digitando&&!document.querySelector('.modal'))render()}nvSetStatus();
+ NV.rodando=false;if(mudou&&migrarEquipe())nvAgendar(1500);if(mudou){salvarLocal();const ativo=document.activeElement;const digitando=ativo&&/INPUT|TEXTAREA|SELECT/.test(ativo.tagName)||ativo?.isContentEditable;if(!digitando&&!document.querySelector('.modal'))render()}nvSetStatus();
  if(NV.pendente){NV.pendente=false;nvAgendar(1500)}}
 async function nvSyncConselho(c,cid,n){const r=await NV.cli.from('conselhos').select('*').eq('id',cid).maybeSingle();if(r.error)throw r.error;
  const k='conselho';const loc=nvLimpoConselho(c);const hLoc=nvHash(loc);const locMudou=n.h[k]!==hLoc;
@@ -1658,7 +1692,7 @@ function nvModalLigar(){const u=userAt();modal(`<h2>Ligar a conta ao servidor</h
  <label class="f">Sua senha do app (a mesma que você usa para entrar)<input type="password" name="s" required autocomplete="current-password"></label>
  <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Ligar</button></div></form>`)}
 function telaNuvemEntrar(){return `<div style="min-height:100vh;display:flex;justify-content:center;background:var(--bg)"><div style="width:100%;max-width:440px;padding:40px 22px;display:flex;flex-direction:column;gap:20px">
- <button class="btn ghost sm" style="align-self:flex-start;padding:0" data-act="ir" data-v="${DB.admin?'login':'setup'}">${ic('back',18)} Voltar</button>
+ <button class="btn ghost sm" style="align-self:flex-start;padding:0" data-act="ir" data-v="${DB.admin||nvAtivo()?'login':'setup'}">${ic('back',18)} Voltar</button>
  <h1>Entrar com a conta do servidor</h1><p class="mut" style="margin:0">Para usar neste aparelho a conta que você já ligou ao servidor. Seus casos, a rede e a escala são baixados para cá.</p>
  <form data-form="nvEntrarAparelho" class="stack"><label class="f">E-mail<input type="email" name="email" required autocomplete="username"></label>
  <label class="f">Senha do app<input type="password" name="s" required autocomplete="current-password"></label><button class="btn pri">Entrar</button></form>
@@ -1667,7 +1701,7 @@ function telaNuvemEntrar(){return `<div style="min-height:100vh;display:flex;jus
  <form data-form="nvCriarComCodigo" class="stack" style="margin-top:10px">
   <label class="f">Código do servidor<input type="text" name="cod" required style="text-transform:uppercase" autocomplete="off"></label>
   <label class="f">Nome completo<input type="text" name="nome" required></label><label class="f">CPF<input type="text" name="cpf" required inputmode="numeric"></label>
-  <label class="f">E-mail (você vai precisar confirmar)<input type="email" name="email" required></label>
+  <label class="f">E-mail<input type="email" name="email" required></label>
   <label class="f">Crie uma senha (mínimo 4, com letras e números)<input type="password" name="s1" required autocomplete="new-password"></label><label class="f">Repita a senha<input type="password" name="s2" required autocomplete="new-password"></label>
   <button class="btn pri">Criar minha conta</button></form></details>
  ${nvMeta().pendenteNovo?`<div class="note" style="margin:0;background:#fff8e1">Conta criada para <b>${esc(nvMeta().pendenteNovo.email)}</b>. Abra o e-mail, clique no link de confirmação e depois entre acima com o e-mail e a senha.</div>`:''}</div></div>`}
@@ -1698,6 +1732,17 @@ function nvCardAdmin(){const n=nvMeta();return `<div class="card stack" style="b
 function nvModalAdminConta(){const n=nvMeta();modal(`<h2>${n.adminEmail?'Entrar':'Criar'} a conta de administrador no servidor</h2><p class="small mut" style="margin:0">Use um e-mail seu. ${n.adminEmail?'':'Depois de criar, abra o e-mail e confirme no link.'}</p>
  <form data-form="nvAdminConta" class="stack"><label class="f">E-mail<input type="email" name="email" required value="${esc(n.adminEmail||'')}"></label><label class="f">Senha (mínimo 6 caracteres)<input type="password" name="s" required minlength="6"></label>
  <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button>${n.adminEmail?'':'<button type="button" class="btn" data-act="nvAdminCriar">Criar conta</button>'}<button type="button" class="btn pri" data-act="nvAdminEntrar">Entrar</button></div></form>`)}
+/* Painel do administrador em qualquer aparelho: entra com a conta de administrador do servidor */
+async function adminPeloServidor(f){if(bloqueado())return;if(!navigator.onLine)return toast('Sem internet. Para entrar pelo servidor, conecte-se.',5000);const email=f.email.value.trim().toLowerCase();toast('Conectando ao servidor…');
+ try{await nvCliente();await nvParar();await nvSairServidor();await nvEntrar(email,f.s.value);await nvBuscarMembro()}catch(e){if(/Invalid login/i.test(String(e?.message||e)))return falhou('E-mail ou senha do servidor incorretos.');return toast(nvMsgErro(e),6000)}
+ if(NV.membro?.papel!=='admin'||NV.membro?.ativo===false){await nvSairServidor();return falhou('Esta conta do servidor não é de administrador.')}
+ const n=nvMeta();n.ativo=true;n.adminEmail=email;DB.falhas=0;S.sess={tipo:'admin',servidor:true};logG('Entrou no painel do administrador pela conta do servidor','Administrador');
+ await nvAdminBaixar();migrarEquipe();salvarLocal();go('admin');toast('Painel aberto pela conta do servidor. Os códigos novos vão direto para o servidor.',5000)}
+async function nvAdminBaixar(){if(!NV.cli||NV.membro?.papel!=='admin')return;
+ try{const cr=await NV.cli.from('conselhos').select('*');if(!cr.error)(cr.data||[]).forEach(r=>{if(!DB.conselhos.some(z=>z.id===r.id))DB.conselhos.push(Object.assign(novoConselho({}),r.dados||{},{id:r.id,cidade:r.cidade||r.dados?.cidade||'',uf:r.uf||r.dados?.uf||'PA'}))});
+  const lr=await NV.cli.from('licencas').select('*');if(!lr.error)(lr.data||[]).forEach(r=>{const cod=String(r.codigo||'').toUpperCase();if(!cod)return;let l=DB.licencas.find(z=>!z.demo&&!z.servidor&&String(z.codigo).toUpperCase()===cod);
+   if(!l){l={id:uid(),codigo:cod,conselhoId:r.conselho_id,comprador:r.nome||'—',validade:r.validade||'2099-12-31',status:r.status==='ativa'?'ativa':'bloqueada',demo:false,userId:null,criado:r.criado_em||agora()};DB.licencas.push(l)}
+   l.usada=!!r.usada_por;l.status=r.status==='ativa'?'ativa':'bloqueada';if(r.validade)l.validade=r.validade})}catch(e){}}
 async function nvAdminEnviar(){const res=$('#nvAdminRes');res.textContent='Enviando…';
  try{const cli=NV.cli;let nc=0,nl=0;
   for(const c of DB.conselhos){const dados=nvLimpoConselho(c);const r=await cli.from('conselhos').upsert({id:c.id,nome:c.nome||'Conselho Tutelar',cidade:c.cidade,uf:c.uf,dados});if(r.error)throw r.error;nc++}
@@ -1721,6 +1766,7 @@ const FORM={
   catch(e){if(/already/i.test(String(e?.message))){try{await nvEntrar(email,f.s.value);await nvConcluirLigacao(u,cod,email);modal('');return render()}catch(e2){return toast(nvMsgErro(e2),7000)}}toast(nvMsgErro(e),7000)}},
  nvConfirmado:async f=>{const u=userAt();const n=nvMeta();if(!n.pendente)return modal('');try{await nvEntrar(n.pendente.email,f.s.value);await nvConcluirLigacao(u,n.pendente.codigo,n.pendente.email);modal('');render()}catch(e){toast(nvMsgErro(e),7000)}},
  nvEntrarAparelho:f=>nvEntrarAparelho(f),
+ adminServidor:f=>adminPeloServidor(f),
  nvCriarComCodigo:async f=>{if(f.s1.value!==f.s2.value)return toast('As senhas não conferem.');if(!senhaOk(f.s1.value))return toast(MSG_SENHA);if(digitos(f.cpf.value).length!==11)return toast('Confira o CPF (11 números).');
   const email=f.email.value.trim().toLowerCase();const pend={email,codigo:f.cod.value.trim().toUpperCase(),nome:f.nome.value.trim(),cpf:f.cpf.value.trim()};
   try{const r=await nvCriarConta(email,f.s1.value);nvMeta().pendenteNovo=pend;salvarLocal();if(r.session){const ff={email:{value:email},s:{value:f.s1.value}};return nvEntrarAparelho(ff)}render();toast('Conta criada. Abra o e-mail '+email+', clique no link de confirmação e depois entre com o e-mail e a senha.',9000)}catch(e){toast(nvMsgErro(e),7000)}},
@@ -1765,7 +1811,7 @@ const FORM={
   if(!e.original||e.pendenteOriginal){if(e.original)registrarEsc(e,'Substituiu a escala original do mês');e.original=JSON.parse(JSON.stringify(dias));e.trocas={};e.pendenteOriginal=false;registrarEsc(e,'Salvou a escala original ('+Object.keys(dias).length+' dias)')}
   else{e.trocas=e.trocas||{};diasDoMes(m).forEach(d=>{const o=diaObj(e.original[d]).cel,nv=diaObj(dias[d]).cel;if(nv!==o){const adm=S.sess?.tipo==='admin';const ja=e.trocas[d];if(!ja||ja.para!==(nv||'(vazio)')){e.trocas[d]={de:o||'(vazio)',para:nv||'(vazio)',por:quem+(adm?' (administrador)':''),em:agora()};registrarEsc(e,`${adm?'Alteração do administrador':'Troca registrada por '+quem} em ${fData(d)}: ${o||'(vazio)'} → ${nv||'(vazio)'}`)}}else if(e.trocas[d]){delete e.trocas[d];registrarEsc(e,`Troca desfeita em ${fData(d)}`)}})}S.escEditarTroca=null;
   e.dias=dias;e.rascunhoDias=null;e.enviadoPor=e.enviadoPor||quem;e.em=e.em||agora();e.atualizado=agora();logG('Salvou a escala de plantão de '+nomeMes(m));salvar();modal('');render();toast('Escala salva. Com o celular hoje: '+(plantonista()||'ninguém'),4500)},
- admConselheiros:f=>{const c=DB.conselhos.find(z=>z.id===S.admC);c.conselheiros=[0,1,2,3,4,5,6].map(i=>f['n'+i].value.trim()).filter(Boolean);logG('Atualizou a lista de conselheiros de '+c.cidade);salvar();modal('');render();toast('Lista de conselheiros salva.')},
+ admConselheiros:f=>{const c=DB.conselhos.find(z=>z.id===S.admC);c.conselheiros=[0,1,2,3,4,5,6].map(i=>f['n'+i].value.trim()).filter(Boolean);c.apoio=[0,1,2,3].map(i=>({nome:f['ap'+i].value.trim(),funcao:f['af'+i].value.trim()})).filter(a=>a.nome);c.equipeV1=1;logG('Atualizou a lista de conselheiros de '+c.cidade);salvar();modal('');render();toast('Lista de conselheiros salva.')},
  admNome:f=>{const u=DB.users.find(z=>z.id===S.nomeUser);const ant=u.nome;u.nome=f.nome.value.trim();if(f.ne)u.nomeEscala=f.ne.value;logG(`Alterou o nome de ${ant} para ${u.nome}`);salvar();modal('');render();toast('Nome atualizado.')},
  meuEmail:f=>{const u=userAt();u.email=f.email.value.trim();logG('Atualizou o e-mail');salvar();toast('E-mail salvo.')},
  admConselho:f=>{const c=novoConselho({cidade:f.cidade.value.trim(),uf:f.uf.value.trim().toUpperCase(),telefone:f.tel.value.trim()});DB.conselhos.push(c);addExemplos(c);logG('Criou o Conselho de '+c.cidade);salvar();modal('');render();toast('Conselho criado. Agora gere as licenças dos conselheiros.',5000)},
@@ -1803,6 +1849,73 @@ document.addEventListener('input',e=>{const t=e.target;S.ultimo=Date.now();
 document.addEventListener('keydown',e=>{S.ultimo=Date.now();if(e.key==='Escape'&&$('#modal').innerHTML)modal('')});
 /* A sessão só termina quando o conselheiro toca em Sair ou fecha o app. */
 
+/* ================= Tirar dúvidas com IA (quadro à parte) =================
+   Abre ao lado (computador) ou por baixo (celular) sem fechar o atendimento.
+   A conversa fica só na memória e é apagada ao sair do sistema. */
+const DUV={aberto:false,msgs:[],ocupado:false};
+function duvMascarar(t){return String(t||'').replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g,'[CPF]').replace(/(\(?\b\d{2}\)?\s?)?\b9?\d{4}[-\s]?\d{4}\b/g,'[TELEFONE]')}
+function duvMd(t){let h=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<b>$1</b>').replace(/^\s*[-*•]\s+/gm,'• ');return h.replace(/\n/g,'<br>')}
+function duvMontar(){if(document.getElementById('duv'))return;
+ const b=document.createElement('button');b.id='duvFab';b.type='button';b.dataset.act='duvAbrir';b.hidden=true;b.setAttribute('aria-label','Tirar dúvidas com a IA');b.innerHTML=`${ic('lupa',20,'#fff')}<span>Dúvidas</span>`;document.body.appendChild(b);
+ const d=document.createElement('aside');d.id='duv';d.hidden=true;d.setAttribute('aria-label','Tirar dúvidas com a IA');
+ d.innerHTML=`<div class="duv-cab"><span style="flex:1;min-width:0"><b>Tirar dúvidas</b><br><span class="small" style="opacity:.85">IA do Google · o atendimento continua aberto</span></span><button type="button" class="btn sm" data-act="duvLimpar">Limpar</button><button type="button" class="btn sm" data-act="duvFechar" aria-label="Minimizar o quadro">Minimizar</button></div>
+ <div class="duv-msgs" id="duvMsgs" aria-live="polite"></div>
+ <div class="duv-in"><textarea id="duvTxt" rows="2" placeholder="Escreva sua dúvida (sem nomes ou dados da criança)" aria-label="Sua dúvida"></textarea><button type="button" class="btn pri sm" data-act="duvEnviar">Enviar</button></div>`;
+ document.body.appendChild(d);
+ d.querySelector('#duvTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ACT.duvEnviar()}})}
+function duvSinc(){duvMontar();const pode=S.sess?.tipo==='cons';const fab=document.getElementById('duvFab'),box=document.getElementById('duv');
+ if(!pode){DUV.aberto=false}fab.hidden=!pode||DUV.aberto;box.hidden=!pode||!DUV.aberto;document.body.classList.toggle('duv-on',pode&&DUV.aberto)}
+function duvPintar(){const el=document.getElementById('duvMsgs');if(!el)return;
+ const semChave=!IA&&!DB.cfg?.chaveG;
+ let h=`<div class="note small" style="margin:0">Pergunte o que quiser sobre o ECA, medidas de proteção, encaminhamentos, prazos ou o SIPIA. <b>Não escreva nomes, endereços ou dados que identifiquem a criança ou a família.</b> A resposta é uma orientação de apoio: confira sempre a lei e o colegiado.</div>`;
+ if(semChave)h+=`<div class="note stack" style="gap:8px;margin:0"><b>Falta ligar a IA do Google neste aparelho</b><span class="small">É a mesma chave grátis usada para ler a escala. Faça uma vez:</span>
+  <ol class="small" style="margin:0;padding-left:18px"><li>Abra <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> e entre com sua conta Google.</li><li>Clique em <b>Criar chave de API</b> e copie a chave.</li><li>Cole aqui e salve.</li></ol>
+  <input type="password" id="duvChave" placeholder="Cole a chave do Google aqui" aria-label="Chave do Google" autocomplete="off"><button type="button" class="btn pri sm" data-act="duvSalvarChave" style="align-self:flex-start">Salvar chave</button></div>`;
+ h+=DUV.msgs.map(m=>`<div class="duv-m ${m.de==='eu'?'eu':'ia'}${m.erro?' erro':''}">${duvMd(m.t)}${m.fontes?.length?`<div class="small" style="margin-top:6px"><b>Fontes:</b> ${m.fontes.map(f=>`<a href="${esc(f.uri)}" target="_blank" rel="noopener">${esc(f.title||'link')}</a>`).join(' · ')}</div>`:''}</div>`).join('');
+ if(DUV.ocupado)h+=`<div class="duv-m ia"><span class="mut">Pensando… <span id="duvSeg">0</span> s</span></div>`;
+ el.innerHTML=h;el.scrollTop=el.scrollHeight}
+const DUV_SISTEMA=()=>`Você é um assistente de consulta rápida para conselheiros tutelares do Brasil (Conselho Tutelar de ${Cx()?.cidade||''}-${Cx()?.uf||''}). O conselheiro está no meio de um atendimento e quer uma resposta rápida.
+Responda em português do Brasil, de forma curta, prática e organizada (use tópicos quando ajudar; no máximo uns 12 itens).
+Baseie-se no ECA (Lei 8.069/1990), na Lei 13.431/2017 (escuta especializada e depoimento especial), na Lei 14.344/2022 (Lei Henry Borel), na Resolução 231/2022 do CONANDA e nas demais normas da rede de proteção. Cite os artigos quando tiver certeza; nunca invente artigo, número de lei ou prazo. Se não tiver certeza, diga isso claramente.
+Lembre que o Conselho Tutelar não investiga nem julga: orienta, aplica medidas de proteção (arts. 101 e 129 do ECA), requisita serviços e encaminha ao Ministério Público, à Justiça, à polícia e à rede. Diga quando algo depende do regimento interno, da lei municipal ou de decisão judicial.
+Em situação de risco imediato à vida, oriente primeiro a acionar a Polícia Militar (190), o SAMU (192) ou o serviço adequado.`;
+async function duvGoogle(chave,hist){
+ const contents=hist.map(m=>({role:m.de==='eu'?'user':'model',parts:[{text:m.t}]}));
+ const lista=[...new Set([DB.cfg?.modeloD,'gemini-2.5-flash','gemini-flash-latest',...MODELOS_G].filter(m=>m&&!/3\.8/.test(m)))];
+ let ultimo='';const t0=Date.now();
+ for(const mod of lista){for(const busca of [true,false]){if(Date.now()-t0>100000)throw new Error(ultimo||'demorou');
+  const ac=new AbortController();const to=setTimeout(()=>ac.abort(),40000);let r;
+  const corpo={systemInstruction:{parts:[{text:DUV_SISTEMA()}]},contents,generationConfig:{temperature:0.3,maxOutputTokens:1400}};if(busca)corpo.tools=[{google_search:{}}];
+  try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mod}:generateContent`,{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':chave},body:JSON.stringify(corpo)})}
+  catch(er){clearTimeout(to);if(er.name==='AbortError'){ultimo='demorou';break}throw new Error('rede')}clearTimeout(to);
+  if(r.status===404){ultimo=ultimo||'modelo';break}if(r.status===503||r.status===500){ultimo='ocupado';break}if(r.status===429){ultimo='limite';if(busca)continue;break}
+  if(!r.ok){const t=await r.text();if((r.status===400||r.status===403)&&/api[ _]?key|API_KEY_INVALID|PERMISSION_DENIED|unregistered callers/i.test(t))throw new Error('chave');ultimo='falha';if(busca)continue;break}
+  const j=await r.json();const cand=j.candidates?.[0];const txt=(cand?.content?.parts||[]).map(p=>p.text||'').join('').trim();
+  if(!txt){ultimo=j.promptFeedback?.blockReason?'bloqueado':'falha';if(busca)continue;break}
+  const fontes=(cand.groundingMetadata?.groundingChunks||[]).map(g=>g.web).filter(w=>w&&w.uri).slice(0,4);
+  DB.cfg.modeloD=mod;return {t:txt,fontes}}}
+ throw new Error(ultimo||'falha')}
+ACT.duvAbrir=()=>{DUV.aberto=true;duvSinc();duvPintar();setTimeout(()=>document.getElementById('duvTxt')?.focus(),50)};
+ACT.duvFechar=()=>{DUV.aberto=false;duvSinc()};
+ACT.duvLimpar=()=>{if(DUV.ocupado)return;DUV.msgs=[];duvPintar()};
+ACT.duvSalvarChave=()=>{const v=(document.getElementById('duvChave')?.value||'').trim();if(v.length<20)return toast('Cole a chave completa do Google.');DB.cfg=DB.cfg||{};DB.cfg.chaveG=v;logG('Configurou a IA do Google neste aparelho');salvarLocal();duvPintar();toast('Chave salva. Já pode perguntar.')};
+ACT.duvEnviar=async()=>{const ta=document.getElementById('duvTxt');if(!ta||DUV.ocupado)return;const bruto=ta.value.trim();if(!bruto)return;
+ if(!IA&&!DB.cfg?.chaveG){duvPintar();return toast('Cole primeiro a chave do Google no quadro.')}
+ if(!navigator.onLine)return toast('Sem internet agora. A pergunta continua no campo para enviar depois.',5000);
+ const t=duvMascarar(bruto);DUV.msgs.push({de:'eu',t});ta.value='';DUV.ocupado=true;duvPintar();
+ let seg=0;const tick=setInterval(()=>{seg++;const el=document.getElementById('duvSeg');if(el)el.textContent=seg},1000);
+ const hist=DUV.msgs.filter(m=>!m.erro).slice(-12);
+ try{let resp;
+  if(IA){const conversa=hist.map(m=>(m.de==='eu'?'CONSELHEIRO: ':'ASSISTENTE: ')+m.t).join('\n\n');const r=await IA(DUV_SISTEMA()+'\n\nConversa até agora:\n'+conversa+'\n\nResponda à última mensagem do conselheiro.',{modelTier:'default'});resp={t:String(r.text||r||'').trim()}}
+  else resp=await duvGoogle(DB.cfg.chaveG,hist);
+  DUV.msgs.push({de:'ia',t:resp.t||'Não recebi resposta. Tente de novo.',fontes:resp.fontes})}
+ catch(er){const m=String(er.message||'');
+  if(m==='chave'){DB.cfg.chaveG='';salvarLocal()}
+  DUV.msgs.push({de:'ia',erro:true,t:m==='chave'?'A chave do Google não funcionou. Cole de novo a chave no quadro acima.':m==='limite'?'O Google atingiu o limite grátis por agora. Espere um ou dois minutos e envie de novo.':m==='ocupado'?'O serviço do Google está ocupado. Tente de novo em instantes.':m==='demorou'?'A resposta demorou demais. Tente de novo, de preferência com uma pergunta mais curta.':m==='rede'?'Sem conexão com a internet. Verifique e tente de novo.':m==='bloqueado'?'O Google recusou responder esta pergunta. Tente escrever de outro jeito.':'Não consegui responder agora. Tente de novo.'})}
+ clearInterval(tick);DUV.ocupado=false;duvPintar()};
+function duvZerar(){DUV.msgs=[];DUV.aberto=false;DUV.ocupado=false;duvPintar();duvSinc()}
+{const render0=render;render=function(){render0.apply(this,arguments);try{duvSinc()}catch(e){}}}
+
 /* ================= Início ================= */
 (async()=>{idb=await abrirIDB();if(!idb)semDisco=true;
  let d=await idbGet('kv','db');if(!d||!d.v)d=seed();DB=d;
@@ -1813,7 +1926,7 @@ document.addEventListener('keydown',e=>{S.ultimo=Date.now();if(e.key==='Escape'&
  (DB.users||[]).forEach(z=>{if(/^ricardo\s+teste$/i.test(String(z.nome||'').trim())){z.nome='Ricardo Costa Monteiro';z.nomeCorrigidoEm=agora()}});
  (DB.casos||[]).forEach(x=>{try{garantirSintese(x)}catch(e){}if(x.denunciante)x.denunciante=null;(x.audios||[]).forEach(a=>{if(x.tipoAt!=='pedido'&&a.quem==='denunciante')a.cofre=true})});
  Object.values(DB.rascunhos||{}).forEach(r=>{if(r&&r.dados){delete r.dados.dn_nome;delete r.dados.dn_contato}});
- DB.conselhos.forEach(c=>{if(c.logo==null&&c.codigo==='CURUCA-2026')c.logo=LOGO_DEF;if(c.emblema==null&&c.codigo==='CURUCA-2026')c.emblema=EMB_DEF});
+ DB.conselhos.forEach(c=>{if(c.logo==null&&c.codigo==='CURUCA-2026')c.logo=LOGO_DEF;if(c.emblema==null&&c.codigo==='CURUCA-2026')c.emblema=EMB_DEF});migrarEquipe();
  S.view=(DB.admin||DB.nuvem?.ativo)?'capa':'setup';salvarLocal();render();ligarRecursos();
  if(nvAtivo()||/access_token|type=recovery|type=signup/.test(location.hash))nvCliente().then(async()=>{if(NV.uid){try{await nvBuscarMembro()}catch(e){}}if(location.hash.includes('access_token'))history.replaceState(null,'',location.pathname);if(/type=signup/.test(location.hash+'')||NV.uid&&nvMeta().pendente)toast('E-mail confirmado. Entre no app com o seu CPF e senha para concluir.',8000)}).catch(()=>{})})();
 }
