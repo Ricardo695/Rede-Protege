@@ -115,6 +115,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .duv-in{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:flex-end}
 .duv-in textarea{flex:1;resize:vertical;min-height:48px;max-height:30vh;min-width:0}
 .duv-ferr{display:flex;flex-direction:column;gap:6px}
+.duv-ico[hidden]{display:none!important}
+.duv-opc{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:4px 12px 10px}
+.duv-opc .chip{font-size:13px}.duv-opc .btn{font-size:13px;min-height:32px;padding:0 6px}
+.duv-cfg{margin:0 12px 10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);max-height:40vh;overflow:auto}
+.duv-cfg[hidden]{display:none!important}
 .duv-ico{min-height:40px;width:44px;padding:0;justify-content:center}
 .duv-ico.gravando{background:#c62828;color:#fff;border-color:#c62828;animation:duvPulso 1.2s infinite}
 @keyframes duvPulso{50%{box-shadow:0 0 0 6px rgba(198,40,40,.25)}}
@@ -285,7 +290,8 @@ const ICO={
  check:'<path d="M20 6L9 17l-5-5"/>',
  lupa:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/>',
  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
- clip:'<path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>'
+ clip:'<path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
+ x:'<path d="M18 6L6 18M6 6l12 12"/>'
 };
 const ic=(n,s=22,c='currentColor')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
 const RCM_N=`<svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,5 55.4,18.5 55.4,45.5 32,59 8.6,45.5 8.6,18.5" fill="#0B1F3A" stroke="#0B1F3A" stroke-width="4" stroke-linejoin="round"/><path d="M32 33 32 19M32 33 20 41M32 33 44 41" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><circle cx="32" cy="19" r="5" fill="#fff"/><circle cx="20" cy="41" r="5" fill="#fff"/><circle cx="44" cy="41" r="5" fill="#fff"/><circle cx="32" cy="33" r="4.5" fill="#2DD4BF"/></svg>`;
@@ -1873,27 +1879,45 @@ function duvMontar(){if(document.getElementById('duv'))return;
  d.innerHTML=`<div class="duv-cab"><span style="flex:1;min-width:0"><b>Tirar dúvidas</b><br><span class="small" style="opacity:.85">IA do Google · o atendimento continua aberto</span></span><button type="button" class="btn sm" data-act="duvLimpar">Limpar</button><button type="button" class="btn sm" data-act="duvFechar" aria-label="Minimizar o quadro">Minimizar</button></div>
  <div class="duv-msgs" id="duvMsgs" aria-live="polite"></div>
  <div id="duvAnexoBox"></div>
- <div class="duv-in"><div class="duv-ferr"><button type="button" class="btn sm duv-ico" data-act="duvInserir" aria-label="Inserir foto ou documento" title="Inserir foto ou documento (PDF)">${ic('clip',20)}</button><button type="button" class="btn sm duv-ico" id="duvMic" data-act="duvVoz" aria-label="Falar a dúvida" title="Falar (a fala vira texto)">${ic('mic',20)}</button></div><textarea id="duvTxt" rows="2" placeholder="Escreva ou fale sua dúvida (sem nomes ou dados da criança)" aria-label="Sua dúvida"></textarea><button type="button" class="btn pri sm" data-act="duvEnviar">Enviar</button></div>
- <div class="small mut" id="duvVozMsg" style="padding:0 12px 8px" aria-live="polite"></div>
+ <div class="duv-in"><div class="duv-ferr"><button type="button" class="btn sm duv-ico" data-act="duvInserir" aria-label="Inserir foto ou documento" title="Inserir foto ou documento (PDF)">${ic('clip',20)}</button><button type="button" class="btn sm duv-ico" id="duvMic" data-act="duvVoz" aria-label="Falar a dúvida" title="Falar (a fala vira texto)">${ic('mic',20)}</button><button type="button" class="btn sm duv-ico" id="duvApagar" data-act="duvApagarTexto" aria-label="Apagar o texto escrito" title="Apagar o texto escrito" hidden>${ic('x',20)}</button></div><textarea id="duvTxt" rows="2" placeholder="Escreva ou fale sua dúvida (sem nomes ou dados da criança)" aria-label="Sua dúvida"></textarea><button type="button" class="btn pri sm" data-act="duvEnviar">Enviar</button></div>
+ <div class="small mut" id="duvVozMsg" style="padding:0 12px" aria-live="polite"></div>
+ <div class="duv-opc"><label class="chip" title="A IA pesquisa no Google e mostra as fontes. Fica mais lento."><input type="checkbox" id="duvBusca"> Pesquisar na internet</label><button type="button" class="btn ghost sm" data-act="duvConfig" aria-expanded="false" id="duvCfgBtn">Plano da IA: <b id="duvPlanoTxt">grátis</b></button></div>
+ <div id="duvCfg" class="duv-cfg" hidden></div>
  <input type="file" id="duvArq" accept="image/*,application/pdf,.pdf" hidden>`;
  document.body.appendChild(d);
- d.querySelector('#duvTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ACT.duvEnviar()}});
+ const ta=d.querySelector('#duvTxt');ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ACT.duvEnviar()}});ta.addEventListener('input',duvApagarUI);
+ const bu=d.querySelector('#duvBusca');bu.checked=!!DB.cfg?.duvBusca;bu.addEventListener('change',()=>{DB.cfg=DB.cfg||{};DB.cfg.duvBusca=bu.checked;salvarLocal()});duvPlanoUI();
  d.querySelector('#duvArq').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)duvAnexar(f)})}
+function duvApagarUI(){const ta=document.getElementById('duvTxt'),b=document.getElementById('duvApagar');if(ta&&b)b.hidden=!ta.value.trim()}
+function duvPago(){return DB.cfg?.duvPlano==='pago'}
+function duvCompleto(){return duvPago()&&DB.cfg?.duvModelo==='completo'}
+function duvPlanoUI(){const t=document.getElementById('duvPlanoTxt');if(t)t.textContent=duvPago()?(duvCompleto()?'pago · completo':'pago · rápido'):'grátis'}
+function duvPintarCfg(){const el=document.getElementById('duvCfg');if(!el)return;const pago=duvPago();
+ el.innerHTML=`<fieldset class="stack" style="gap:6px;border:0;margin:0;padding:0"><legend class="small" style="font-weight:700;padding:0;margin-bottom:4px">Qual plano do Google você usa neste aparelho?</legend>
+  <label class="chip"><input type="radio" name="duvPlano" value="gratis" ${pago?'':'checked'}> Grátis</label>
+  <span class="small mut">Sem custo. Pode ficar lento em horário de muito uso, tem limite de perguntas por minuto e, pelos termos do Google, o que é enviado pode ser lido para melhorar a IA.</span>
+  <label class="chip"><input type="radio" name="duvPlano" value="pago" ${pago?'checked':''}> Pago (cobrança ativada na conta Google)</label>
+  <span class="small mut">O Google cobra pelo uso, direto no cartão da conta Google de quem ativou (cada pergunta custa centavos ou menos). Limites bem maiores e, pelos termos do Google, os dados não são usados para treinar a IA. O app não cobra nada: o pagamento é entre você e o Google.</span>
+  ${pago?`<label class="chip"><input type="checkbox" id="duvCompleto" ${duvCompleto()?'checked':''}> Respostas mais completas (modelo mais forte, demora um pouco mais e custa mais)</label>`:''}
+  <details class="small"><summary><b>Como ativar o plano pago</b></summary><ol style="margin:6px 0 0;padding-left:18px"><li>Abra <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> com a mesma conta Google da chave.</li><li>Na linha da chave, clique em <b>Configurar faturamento</b> e cadastre um cartão.</li><li>Se quiser, defina um limite de gastos por mês na conta de faturamento do Google.</li><li>Volte aqui e marque <b>Pago</b>. A chave continua a mesma.</li></ol></details>
+  <button type="button" class="btn sm" data-act="duvConfig" style="align-self:flex-start">Fechar</button></fieldset>`;
+ el.querySelectorAll('[name=duvPlano]').forEach(r=>r.addEventListener('change',()=>{DB.cfg=DB.cfg||{};DB.cfg.duvPlano=r.value;if(r.value!=='pago')DB.cfg.duvModelo='rapido';salvarLocal();duvPlanoUI();duvPintarCfg();duvPintar()}));
+ const c=el.querySelector('#duvCompleto');if(c)c.addEventListener('change',()=>{DB.cfg.duvModelo=c.checked?'completo':'rapido';salvarLocal();duvPlanoUI()})}
 function duvSinc(){duvMontar();const pode=S.sess?.tipo==='cons';const fab=document.getElementById('duvFab'),box=document.getElementById('duv');
  if(!pode){DUV.aberto=false;if(DUV.voz)duvVozParar()}fab.hidden=!pode||DUV.aberto;box.hidden=!pode||!DUV.aberto;document.body.classList.toggle('duv-on',pode&&DUV.aberto)}
 function duvAnexoHTML(a,grande){if(!a)return '';const img=a.mime.startsWith('image/');
  return `<span class="duv-anexo">${img?`<img src="data:${a.mime};base64,${a.data}" alt="" style="${grande?'max-height:120px;max-width:100%':'height:40px;width:40px;object-fit:cover'};border-radius:6px">`:`<span class="duv-pdf">PDF</span>`}<span style="min-width:0;overflow-wrap:anywhere">${esc(a.nome)}<br><span class="small mut">${img?'Foto':'Documento PDF'} · ${duvTamanho(a.tam)}</span></span></span>`}
 function duvPintarAnexo(){const el=document.getElementById('duvAnexoBox');if(!el)return;const a=DUV.anexo;if(!a){el.innerHTML='';return}
  el.innerHTML=`<div class="duv-anexo-box">${duvAnexoHTML(a)}<button type="button" class="btn sm" data-act="duvTirarAnexo" aria-label="Tirar o arquivo">Tirar</button></div>
- ${DUV.confirmar?`<div class="note small" style="margin:0 12px 8px"><b>Antes de enviar, confira o arquivo.</b> Ele vai para a IA do Google e, no plano grátis, pode ser lido para treinar a IA. Se aparecer <b>nome, CPF, endereço ou rosto</b> da criança ou da família, tire o arquivo ou use um documento sem esses dados.<div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn pri sm" data-act="duvConfirmar">Conferi, pode enviar</button><button type="button" class="btn sm" data-act="duvTirarAnexo">Não enviar</button></div></div>`:''}`}
+ ${DUV.confirmar?`<div class="note small" style="margin:0 12px 8px"><b>Antes de enviar, confira o arquivo.</b> Ele vai para a IA do Google${duvPago()?'':' e, no plano grátis, pode ser lido para treinar a IA'}. Pela LGPD e pelo sigilo do ECA, se aparecer <b>nome, CPF, endereço ou rosto</b> da criança ou da família, tire o arquivo ou use um documento sem esses dados.<div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn pri sm" data-act="duvConfirmar">Conferi, pode enviar</button><button type="button" class="btn sm" data-act="duvTirarAnexo">Não enviar</button></div></div>`:''}`}
 function duvPintar(){const el=document.getElementById('duvMsgs');if(!el)return;
  const semChave=!IA&&!DB.cfg?.chaveG;
  let h=`<div class="note small" style="margin:0">Pergunte sobre o ECA, medidas de proteção, encaminhamentos, prazos ou o SIPIA. Escreva, toque no ${ic('mic',14)} para falar ou no ${ic('clip',14)} para mostrar uma foto ou um PDF. <b>Não envie nomes, endereços ou dados que identifiquem a criança ou a família.</b> A resposta é uma orientação de apoio: confira sempre a lei e o colegiado.</div>`;
  if(semChave)h+=`<div class="note stack" style="gap:8px;margin:0"><b>Falta ligar a IA do Google neste aparelho</b><span class="small">É a mesma chave grátis usada para ler a escala. Faça uma vez:</span>
   <ol class="small" style="margin:0;padding-left:18px"><li>Abra <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> e entre com sua conta Google.</li><li>Clique em <b>Criar chave de API</b> e copie a chave.</li><li>Cole aqui e salve.</li></ol>
   <input type="password" id="duvChave" placeholder="Cole a chave do Google aqui" aria-label="Chave do Google" autocomplete="off"><button type="button" class="btn pri sm" data-act="duvSalvarChave" style="align-self:flex-start">Salvar chave</button></div>`;
- h+=DUV.msgs.map(m=>`<div class="duv-m ${m.de==='eu'?'eu':'ia'}${m.erro?' erro':''}">${m.anexo?`<div style="margin-bottom:${m.t?'6px':'0'}">${duvAnexoHTML(m.anexo,true)}</div>`:''}${duvMd(m.t)}${m.fontes?.length?`<div class="small" style="margin-top:6px"><b>Fontes:</b> ${m.fontes.map(f=>`<a href="${esc(f.uri)}" target="_blank" rel="noopener">${esc(f.title||'link')}</a>`).join(' · ')}</div>`:''}</div>`).join('');
- if(DUV.ocupado)h+=`<div class="duv-m ia"><span class="mut">Pensando… <span id="duvSeg">0</span> s</span></div>`;
+ h+=DUV.msgs.map((m,i)=>`<div ${m.vivo?'id="duvVivo" ':''}class="duv-m ${m.de==='eu'?'eu':'ia'}${m.erro?' erro':''}">${m.anexo?`<div style="margin-bottom:${m.t?'6px':'0'}">${duvAnexoHTML(m.anexo,true)}</div>`:''}${duvMd(m.t)}${m.fontes?.length?`<div class="small" style="margin-top:6px"><b>Fontes:</b> ${m.fontes.map(f=>`<a href="${esc(f.uri)}" target="_blank" rel="noopener">${esc(f.title||'link')}</a>`).join(' · ')}</div>`:''}</div>`).join('');
+ if(DUV.ocupado&&!DUV.msgs.some(m=>m.vivo&&m.t))h+=`<div class="duv-m ia" id="duvPensando"><span class="mut">Pensando… <span id="duvSeg">0</span> s</span></div>`;
  el.innerHTML=h;el.scrollTop=el.scrollHeight;duvPintarAnexo()}
 const DUV_SISTEMA=()=>`Você é um assistente de consulta rápida para conselheiros tutelares do Brasil (Conselho Tutelar de ${Cx()?.cidade||''}-${Cx()?.uf||''}). O conselheiro está no meio de um atendimento e quer uma resposta rápida.
 Responda em português do Brasil, de forma curta, prática e organizada (use tópicos quando ajudar; no máximo uns 12 itens).
@@ -1901,25 +1925,41 @@ Baseie-se no ECA (Lei 8.069/1990), na Lei 13.431/2017 (escuta especializada e de
 Lembre que o Conselho Tutelar não investiga nem julga: orienta, aplica medidas de proteção (arts. 101 e 129 do ECA), requisita serviços e encaminha ao Ministério Público, à Justiça, à polícia e à rede. Diga quando algo depende do regimento interno, da lei municipal ou de decisão judicial.
 Quando o conselheiro enviar uma foto ou um PDF, leia o conteúdo, explique o que é o documento e o que ele pede ou informa, aponte prazos e providências e responda à pergunta dele. Não repita nomes, CPF, endereços ou outros dados pessoais que aparecerem no documento: refira-se às pessoas pelo papel (a criança, a mãe, o requerente).
 Em situação de risco imediato à vida, oriente primeiro a acionar a Polícia Militar (190), o SAMU (192) ou o serviço adequado.`;
-async function duvGoogleCorpo(chave,corpoBase,limite=100000){
- const lista=[...new Set([DB.cfg?.modeloD,'gemini-2.5-flash','gemini-flash-latest',...MODELOS_G].filter(m=>m&&!/3\.8/.test(m)))];
- let ultimo='';const t0=Date.now();const comBusca=!!corpoBase.busca;
+function duvModelos(){const base=[...new Set([DB.cfg?.modeloD,'gemini-2.5-flash','gemini-flash-latest',...MODELOS_G].filter(m=>m&&!/3\.8/.test(m)))];
+ return duvCompleto()?[...new Set([DB.cfg?.modeloDC,'gemini-2.5-pro','gemini-pro-latest',...base].filter(Boolean))]:base}
+function duvCorpo(corpoBase,mod,busca){const gc=Object.assign({temperature:0.3,maxOutputTokens:1600},corpoBase.generationConfig||{});
+ if(/2\.5-flash/.test(mod))gc.thinkingConfig={thinkingBudget:0};
+ const corpo={contents:corpoBase.contents,generationConfig:gc};if(corpoBase.sistema)corpo.systemInstruction={parts:[{text:corpoBase.sistema}]};if(busca)corpo.tools=[{google_search:{}}];return corpo}
+function duvErroHTTP(st,t){if((st===400||st===403)&&/api[ _]?key|API_KEY_INVALID|PERMISSION_DENIED|unregistered callers/i.test(t))return 'chave';if(st===413||/too large|exceeds|payload size|request size/i.test(t))return 'grande';if(st===404)return 'modelo';if(st===503||st===500)return 'ocupado';if(st===429)return 'limite';return 'falha'}
+/* Uma chamada ao Google. Com onTxt, a resposta vai aparecendo aos poucos (streaming). */
+async function duvChamar(chave,mod,corpo,onTxt,tempo){const ac=new AbortController();let to=setTimeout(()=>ac.abort(),tempo||45000);
+ const url=`https://generativelanguage.googleapis.com/v1beta/models/${mod}:${onTxt?'streamGenerateContent?alt=sse':'generateContent'}`;let r;
+ try{r=await fetch(url,{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':chave},body:JSON.stringify(corpo)})}
+ catch(er){clearTimeout(to);if(er.name==='AbortError')return {erro:'demorou'};return {erro:'rede'}}
+ if(!r.ok){clearTimeout(to);const t=await r.text().catch(()=>'');return {erro:duvErroHTTP(r.status,t)}}
+ let txt='',fontes=[],bloq=false;
+ const ler=j=>{const c=j.candidates?.[0];const t=(c?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');if(t){txt+=t;onTxt&&onTxt(txt)}
+  const g=c?.groundingMetadata?.groundingChunks;if(g)fontes=g.map(x=>x.web).filter(w=>w&&w.uri).slice(0,4);if(j.promptFeedback?.blockReason||c?.finishReason==='SAFETY')bloq=true};
+ try{if(onTxt&&r.body&&r.body.getReader){const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+   for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+    if(txt){clearTimeout(to);to=setTimeout(()=>ac.abort(),60000)}
+    let i;while((i=buf.indexOf('\n'))>=0){const ln=buf.slice(0,i).trim();buf=buf.slice(i+1);if(ln.startsWith('data:')){try{ler(JSON.parse(ln.slice(5)))}catch(e){}}}}
+   const ln=buf.trim();if(ln.startsWith('data:')){try{ler(JSON.parse(ln.slice(5)))}catch(e){}}}
+  else ler(await r.json())}
+ catch(er){clearTimeout(to);if(txt)return {t:txt.trim(),fontes,cortado:true};return {erro:er.name==='AbortError'?'demorou':'rede'}}
+ clearTimeout(to);if(!txt.trim())return {erro:bloq?'bloqueado':'falha'};return {t:txt.trim(),fontes}}
+async function duvGoogleCorpo(chave,corpoBase,limite=100000,onTxt){
+ const lista=corpoBase.modelos||duvModelos();let ultimo='';const t0=Date.now();const comBusca=!!corpoBase.busca;
  for(const mod of lista){for(const busca of (comBusca?[true,false]:[false])){if(Date.now()-t0>limite)throw new Error(ultimo||'demorou');
-  const ac=new AbortController();const to=setTimeout(()=>ac.abort(),corpoBase.tempo||45000);let r;
-  const corpo={contents:corpoBase.contents,generationConfig:corpoBase.generationConfig||{temperature:0.3,maxOutputTokens:1600}};if(corpoBase.sistema)corpo.systemInstruction={parts:[{text:corpoBase.sistema}]};if(busca)corpo.tools=[{google_search:{}}];
-  try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mod}:generateContent`,{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':chave},body:JSON.stringify(corpo)})}
-  catch(er){clearTimeout(to);if(er.name==='AbortError'){ultimo='demorou';break}throw new Error('rede')}clearTimeout(to);
-  if(r.status===404){ultimo=ultimo||'modelo';break}if(r.status===503||r.status===500){ultimo='ocupado';break}if(r.status===429){ultimo='limite';if(busca)continue;break}
-  if(r.status===413){throw new Error('grande')}
-  if(!r.ok){const t=await r.text();if((r.status===400||r.status===403)&&/api[ _]?key|API_KEY_INVALID|PERMISSION_DENIED|unregistered callers/i.test(t))throw new Error('chave');if(/too large|exceeds|payload size|request size/i.test(t))throw new Error('grande');ultimo='falha';if(busca)continue;break}
-  const j=await r.json();const cand=j.candidates?.[0];const txt=(cand?.content?.parts||[]).map(p=>p.text||'').join('').trim();
-  if(!txt){ultimo=j.promptFeedback?.blockReason||cand?.finishReason==='SAFETY'?'bloqueado':'falha';if(busca)continue;break}
-  const fontes=(cand.groundingMetadata?.groundingChunks||[]).map(g=>g.web).filter(w=>w&&w.uri).slice(0,4);
-  DB.cfg.modeloD=mod;return {t:txt,fontes}}}
+  const res=await duvChamar(chave,mod,duvCorpo(corpoBase,mod,busca),onTxt,corpoBase.tempo);
+  if(res.t){if(!corpoBase.modelos){if(duvCompleto())DB.cfg.modeloDC=mod;else DB.cfg.modeloD=mod}return res}
+  const e=res.erro;if(e==='chave'||e==='grande'||e==='rede')throw new Error(e);
+  if(e==='modelo'){ultimo=ultimo||'modelo';break}if(e==='ocupado'||e==='demorou'){ultimo=e;break}
+  ultimo=e;if(busca)continue;break}}
  throw new Error(ultimo||'falha')}
-function duvGoogle(chave,hist){
+function duvGoogle(chave,hist,onTxt){
  const contents=hist.map(m=>{const parts=[];if(m.anexo)parts.push({inlineData:{mimeType:m.anexo.mime,data:m.anexo.data}});parts.push({text:m.t||(m.anexo?'Analise este documento e me diga o que ele é, o que pede ou informa e quais providências o Conselho Tutelar deve tomar.':'')});return {role:m.de==='eu'?'user':'model',parts}});
- return duvGoogleCorpo(chave,{contents,sistema:DUV_SISTEMA(),busca:true})}
+ return duvGoogleCorpo(chave,{contents,sistema:DUV_SISTEMA(),busca:!!DB.cfg?.duvBusca,generationConfig:duvCompleto()?{temperature:0.3,maxOutputTokens:4000}:undefined},duvCompleto()?150000:100000,onTxt)}
 const b64DeBlob=b=>new Promise((ok,er)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=er;r.readAsDataURL(b)});
 async function duvAnexar(f){const pdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');const img=/^image\//.test(f.type||'');
  if(!pdf&&!img)return toast('Escolha uma foto ou um arquivo PDF.',4000);
@@ -1939,7 +1979,7 @@ async function duvVozIniciar(){if(VOZ.on)return toast('Pare primeiro a gravaçã
  if(SR&&navigator.onLine){let r;try{r=new SR()}catch(e){r=null}
   if(r){r.lang='pt-BR';r.continuous=true;r.interimResults=true;const v={tipo:'sr',rec:r};DUV.voz=v;
    r.onresult=ev=>{let fin='',tmp='';for(let i=ev.resultIndex;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)fin+=t;else tmp+=t}
-    if(fin.trim())DUV.vozBase=(DUV.vozBase?DUV.vozBase+' ':'')+fin.trim();ta.value=DUV.vozBase+(tmp.trim()?(DUV.vozBase?' ':'')+tmp.trim():'');ta.scrollTop=ta.scrollHeight};
+    if(fin.trim())DUV.vozBase=(DUV.vozBase?DUV.vozBase+' ':'')+fin.trim();ta.value=DUV.vozBase+(tmp.trim()?(DUV.vozBase?' ':'')+tmp.trim():'');ta.scrollTop=ta.scrollHeight;duvApagarUI()};
    r.onerror=ev=>{if(ev.error==='no-speech'||ev.error==='aborted')return;if(DUV.voz===v){DUV.voz=null;duvVozUI()}
     if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){duvVozMsg('O microfone não foi liberado. Permita o microfone nas permissões do aplicativo ou do navegador.');return}
     duvVozMsg('O serviço de voz falhou. Toque no microfone de novo ou escreva a dúvida.')};
@@ -1957,13 +1997,15 @@ async function duvVozIniciar(){if(VOZ.on)return toast('Pare primeiro a gravaçã
  mr.ondataavailable=ev=>{if(ev.data&&ev.data.size)partes.push(ev.data)};
  mr.onstop=async()=>{st.getTracks().forEach(t=>t.stop());clearTimeout(v.lim);const tipo=(mr.mimeType||'audio/webm').split(';')[0];const blob=new Blob(partes,{type:tipo});if(blob.size<800){duvVozMsg('Não captei sua voz. Tente de novo, perto do microfone.');return}
   duvVozMsg('Transformando a fala em texto…');
-  try{const data=await b64DeBlob(blob);const r=await duvGoogleCorpo(DB.cfg.chaveG,{contents:[{role:'user',parts:[{inlineData:{mimeType:tipo,data}},{text:'Transcreva fielmente este áudio em português do Brasil, com pontuação. Responda somente com o texto falado, sem comentários.'}]}],generationConfig:{temperature:0,maxOutputTokens:800},tempo:40000},60000);
-   const t=r.t.replace(/^["“]|["”]$/g,'').trim();ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+t;duvVozMsg('Confira o texto e toque em Enviar.');ta.focus()}
+  try{const data=await b64DeBlob(blob);const r=await duvGoogleCorpo(DB.cfg.chaveG,{contents:[{role:'user',parts:[{inlineData:{mimeType:tipo,data}},{text:'Transcreva fielmente este áudio em português do Brasil, com pontuação. Responda somente com o texto falado, sem comentários.'}]}],generationConfig:{temperature:0,maxOutputTokens:800},tempo:40000,modelos:[...new Set([DB.cfg?.modeloD,'gemini-2.5-flash','gemini-flash-latest',...MODELOS_G].filter(m=>m&&!/3\.8/.test(m)))]},60000);
+   const t=r.t.replace(/^["“]|["”]$/g,'').trim();ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+t;duvApagarUI();duvVozMsg('Confira o texto e toque em Enviar.');ta.focus()}
   catch(e){duvVozMsg(e.message==='limite'?'O Google atingiu o limite grátis por agora. Escreva a dúvida ou tente em um minuto.':'Não consegui transformar a fala em texto. Escreva a dúvida ou tente de novo.')}};
  mr.start(1000);v.lim=setTimeout(()=>{if(DUV.voz===v)duvVozParar()},120000);duvVozMsg('Gravando… fale a sua dúvida e toque no microfone de novo para terminar (até 2 minutos).');duvVozUI()}
 ACT.duvAbrir=()=>{DUV.aberto=true;duvSinc();duvPintar();setTimeout(()=>document.getElementById('duvTxt')?.focus(),50)};
 ACT.duvFechar=()=>{if(DUV.voz)duvVozParar();DUV.aberto=false;duvSinc()};
 ACT.duvLimpar=()=>{if(DUV.ocupado)return;DUV.msgs=[];DUV.anexo=null;DUV.confirmar=false;duvPintar()};
+ACT.duvApagarTexto=()=>{if(DUV.voz)duvVozParar();const ta=document.getElementById('duvTxt');if(ta){ta.value='';DUV.vozBase='';ta.focus()}duvVozMsg('');duvApagarUI()};
+ACT.duvConfig=()=>{const el=document.getElementById('duvCfg'),b=document.getElementById('duvCfgBtn');if(!el)return;el.hidden=!el.hidden;if(b)b.setAttribute('aria-expanded',String(!el.hidden));if(!el.hidden)duvPintarCfg()};
 ACT.duvVoz=()=>{if(DUV.voz)duvVozParar();else duvVozIniciar()};
 ACT.duvInserir=()=>{if(DUV.ocupado)return;if(!IA&&!DB.cfg?.chaveG){duvPintar();return toast('Cole primeiro a chave do Google no quadro.')}document.getElementById('duvArq')?.click()};
 ACT.duvTirarAnexo=()=>{DUV.anexo=null;DUV.confirmar=false;duvPintarAnexo()};
@@ -1974,18 +2016,21 @@ ACT.duvEnviar=async()=>{const ta=document.getElementById('duvTxt');if(!ta||DUV.o
  if(anexo&&!DB.cfg?.chaveG)return toast('Para analisar fotos e PDFs, cole a chave do Google no quadro.',5000);
  if(!navigator.onLine)return toast('Sem internet agora. A pergunta continua no campo para enviar depois.',5000);
  if(anexo&&!anexo.ok){DUV.confirmar=true;duvPintarAnexo();return}
- const t=duvMascarar(bruto);DUV.msgs.push(anexo?{de:'eu',t,anexo:{mime:anexo.mime,data:anexo.data,nome:anexo.nome,tam:anexo.tam}}:{de:'eu',t});ta.value='';DUV.anexo=null;DUV.confirmar=false;duvVozMsg('');DUV.ocupado=true;duvPintar();
+ const t=duvMascarar(bruto);DUV.msgs.push(anexo?{de:'eu',t,anexo:{mime:anexo.mime,data:anexo.data,nome:anexo.nome,tam:anexo.tam}}:{de:'eu',t});ta.value='';duvApagarUI();DUV.anexo=null;DUV.confirmar=false;duvVozMsg('');DUV.ocupado=true;duvPintar();
  let seg=0;const tick=setInterval(()=>{seg++;const el=document.getElementById('duvSeg');if(el)el.textContent=seg},1000);
  const hist=DUV.msgs.filter(m=>!m.erro).slice(-12);const temArq=hist.some(m=>m.anexo);
+ const vivo={de:'ia',t:'',vivo:true};let pintado=false;
+ const onTxt=txt=>{vivo.t=txt;if(!pintado){pintado=true;DUV.msgs.push(vivo);duvPintar();return}const el=document.getElementById('duvVivo');if(el){el.innerHTML=duvMd(txt);const box=document.getElementById('duvMsgs');if(box&&box.scrollHeight-box.scrollTop-box.clientHeight<160)box.scrollTop=box.scrollHeight}};
  try{let resp;
   if(IA&&!temArq&&!DB.cfg?.chaveG){const conversa=hist.map(m=>(m.de==='eu'?'CONSELHEIRO: ':'ASSISTENTE: ')+m.t).join('\n\n');const r=await IA(DUV_SISTEMA()+'\n\nConversa até agora:\n'+conversa+'\n\nResponda à última mensagem do conselheiro.',{modelTier:'default'});resp={t:String(r.text||r||'').trim()}}
-  else resp=await duvGoogle(DB.cfg.chaveG,hist);
-  DUV.msgs.push({de:'ia',t:resp.t||'Não recebi resposta. Tente de novo.',fontes:resp.fontes})}
- catch(er){const m=String(er.message||'');
+  else resp=await duvGoogle(DB.cfg.chaveG,hist,onTxt);
+  if(pintado){vivo.t=resp.t+(resp.cortado?'\n\n(A resposta foi interrompida. Se precisar, pergunte de novo.)':'');vivo.fontes=resp.fontes;delete vivo.vivo}
+  else DUV.msgs.push({de:'ia',t:resp.t||'Não recebi resposta. Tente de novo.',fontes:resp.fontes})}
+ catch(er){const m=String(er.message||'');if(pintado){const k=DUV.msgs.indexOf(vivo);if(k>=0)DUV.msgs.splice(k,1)}
   if(m==='chave'){DB.cfg.chaveG='';salvarLocal()}
   DUV.msgs.push({de:'ia',erro:true,t:m==='chave'?'A chave do Google não funcionou. Cole de novo a chave no quadro acima.':m==='grande'?'O arquivo é grande demais para a IA. Envie um PDF menor ou tire foto só das páginas que interessam.':m==='limite'?'O Google atingiu o limite grátis por agora. Espere um ou dois minutos e envie de novo.':m==='ocupado'?'O serviço do Google está ocupado. Tente de novo em instantes.':m==='demorou'?'A resposta demorou demais. Tente de novo, de preferência com uma pergunta mais curta.':m==='rede'?'Sem conexão com a internet. Verifique e tente de novo.':m==='bloqueado'?'O Google recusou responder. Tente escrever de outro jeito ou enviar outro arquivo.':'Não consegui responder agora. Tente de novo.'})}
  clearInterval(tick);DUV.ocupado=false;duvPintar()};
-function duvZerar(){if(DUV.voz)duvVozParar();DUV.msgs=[];DUV.anexo=null;DUV.confirmar=false;DUV.aberto=false;DUV.ocupado=false;duvVozMsg('');duvPintar();duvSinc()}
+function duvZerar(){if(DUV.voz)duvVozParar();const ta=document.getElementById('duvTxt');if(ta)ta.value='';duvApagarUI();DUV.msgs=[];DUV.anexo=null;DUV.confirmar=false;DUV.aberto=false;DUV.ocupado=false;duvVozMsg('');duvPintar();duvSinc()}
 {const render0=render;render=function(){render0.apply(this,arguments);try{duvSinc()}catch(e){}}}
 
 /* ================= Início ================= */
