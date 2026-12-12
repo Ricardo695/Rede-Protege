@@ -11,3 +11,8 @@ Scripts já aplicados no banco (em ordem):
 3. 03_senha_provisoria.sql – senha provisória e bloqueio pelo administrador (sem recuperação por e-mail)
 
 O app só usa o servidor quando o administrador liga em: Painel do administrador → Servidor (nuvem).
+
+## 04_ponto.sql — Ponto de entrada (dez/2026)
+Rode uma vez no SQL Editor do Supabase (New query → colar tudo → Run). Cria a tabela do ponto:
+a hora é sempre a do servidor, cada conselheiro marca uma entrada por dia e só o administrador
+corrige (com motivo obrigatório; a hora original fica guardada).
