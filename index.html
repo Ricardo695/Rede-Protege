@@ -1453,12 +1453,13 @@ const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,
 const deB64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
 function bioUsuarios(){return (DB.users||[]).filter(u=>u.bio&&u.bio.id&&u.ativo!==false)}
 async function bioAtivar(){const u=userAt();if(!u||!bioPode())return toast('Este aparelho não permite entrar com '+BIO_NOME+' pelo app.',5000);
- try{if(PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()))return toast('Ative primeiro o '+BIO_NOME+' (ou a senha de bloqueio) nas configurações do celular.',6000);
-  const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Rede Protege',id:location.hostname},
+ try{const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Rede Protege',id:location.hostname},
    user:{id:new TextEncoder().encode(u.id),name:u.email||u.cpf||u.nome,displayName:u.nome},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
    authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000,attestation:'none'}});
   if(!cred)return;u.bio={id:b64u(cred.rawId),em:agora()};logG('Ativou a entrada com '+BIO_NOME+' neste aparelho',u.nome);salvar();render();toast('Pronto! Na próxima vez, toque em "Entrar com '+BIO_NOME+'".',5000)}
- catch(e){if(e&&e.name==='NotAllowedError')return toast('Cancelado.',3000);toast('Não foi possível ativar: '+(e&&e.message||'erro'),6000)}}
+ catch(e){const n=e&&e.name;if(n==='NotAllowedError')return toast('Cancelado ou não confirmado. Toque de novo e olhe para o celular quando ele pedir.',5000);
+  if(n==='InvalidStateError'){u.bio=u.bio||null;return toast('Este celular já tem a entrada com '+BIO_NOME+' para esta conta. Saia e toque em "Entrar com '+BIO_NOME+'".',6000)}
+  toast(EH_IOS?'O iPhone não deixou ativar. Confira em Ajustes: "Face ID e Código" ligado e, em seu nome → iCloud → "Senhas e Chaves", ligado. Depois tente de novo.':'O celular não deixou ativar. Confira se a digital ou o reconhecimento de rosto e o bloqueio de tela estão ligados nas configurações.',9000)}}
 function bioDesligar(){const u=userAt();if(!u)return;delete u.bio;logG('Desligou a entrada com '+BIO_NOME+' neste aparelho',u.nome);salvar();render();toast('Entrada com '+BIO_NOME+' desligada neste aparelho.',4000)}
 async function bioEntrar(){if(bloqueado())return;const us=bioUsuarios();if(!us.length)return;
  try{const r=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,userVerification:'required',timeout:60000,
