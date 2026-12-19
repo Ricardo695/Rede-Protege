@@ -416,7 +416,7 @@ function telaCapa(){const c=Cx();const tel=c.telefone||'';
  </div>
  <div style="flex:1"></div>
  ${podeInstalar?'<button class="entrar" style="background:#2DD4BF;color:#0B1F3A" data-act="instalar">Instalar o aplicativo neste aparelho</button>':''}${ehIOS&&!standalone?'<p class="small" style="margin:0;color:#D3DDF0;text-align:center">No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início".</p>':''}
- <button class="entrar" data-act="ir" data-v="login">Entrar no sistema</button>
+ <button class="entrar" data-act="entrarSistema">Entrar no sistema</button>
  <div class="rod"><span>Desenvolvido por</span>${RCM}<b style="font-family:'Space Grotesk',Archivo;color:#fff;letter-spacing:-.3px;font-size:13px">rcm<span style="font-weight:500;color:#5EEAD4">sistemas</span></b><span>· LGPD</span></div>
  ${semDisco?'<p class="small" style="color:#FFD18A;margin:0;text-align:center">Atenção: este navegador não permite guardar dados. Nada será salvo ao fechar.</p>':''}
  </div></div>`}
@@ -1461,13 +1461,13 @@ async function bioAtivar(){const u=userAt();if(!u||!bioPode())return toast('Este
   if(n==='InvalidStateError'){u.bio=u.bio||null;return toast('Este celular já tem a entrada com '+BIO_NOME+' para esta conta. Saia e toque em "Entrar com '+BIO_NOME+'".',6000)}
   toast(EH_IOS?'O iPhone não deixou ativar. Confira em Ajustes: "Face ID e Código" ligado e, em seu nome → iCloud → "Senhas e Chaves", ligado. Depois tente de novo.':'O celular não deixou ativar. Confira se a digital ou o reconhecimento de rosto e o bloqueio de tela estão ligados nas configurações.',9000)}}
 function bioDesligar(){const u=userAt();if(!u)return;delete u.bio;logG('Desligou a entrada com '+BIO_NOME+' neste aparelho',u.nome);salvar();render();toast('Entrada com '+BIO_NOME+' desligada neste aparelho.',4000)}
-async function bioEntrar(){if(bloqueado())return;const us=bioUsuarios();if(!us.length)return;
+async function bioEntrar(irSenha){if(bloqueado())return irSenha&&go('login');const us=bioUsuarios();if(!us.length)return irSenha&&go('login');
  try{const r=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,userVerification:'required',timeout:60000,
    allowCredentials:us.map(u=>({type:'public-key',id:deB64u(u.bio.id),transports:['internal']}))}});
-  const id=r&&b64u(r.rawId);const u=us.find(z=>z.bio.id===id);if(!u)return toast('Não reconheci esta conta neste aparelho. Entre com a senha.',5000);
+  const id=r&&b64u(r.rawId);const u=us.find(z=>z.bio.id===id);if(!u){if(irSenha)go('login');return toast('Não reconheci esta conta neste aparelho. Entre com a senha.',5000)}
   logG('Entrou com '+BIO_NOME,u.nome);entrarConselheiro(u,null)}
- catch(e){if(e&&e.name==='NotAllowedError')return toast('Não reconhecido ou cancelado. Tente de novo ou entre com a senha.',5000);toast('Não foi possível entrar com '+BIO_NOME+'. Use a senha.',5000)}}
-ACT.bioAtivar=()=>bioAtivar();ACT.bioDesligar=()=>bioDesligar();ACT.bioEntrar=()=>bioEntrar();
+ catch(e){if(irSenha)go('login');if(e&&e.name==='NotAllowedError')return toast(BIO_NOME+' não reconhecido ou cancelado. Entre com a senha.',5000);toast('Não foi possível entrar com '+BIO_NOME+'. Use a senha.',5000)}}
+ACT.entrarSistema=()=>{if(bioPode()&&bioUsuarios().length)bioEntrar(true);else go('login')};ACT.bioAtivar=()=>bioAtivar();ACT.bioDesligar=()=>bioDesligar();ACT.bioEntrar=()=>bioEntrar();
 ACT.vozTranscToggle=t=>{DB.cfg=DB.cfg||{};DB.cfg.vozTranscrever=!!t.checked;salvarLocal();toast(t.checked?'Ligado: a IA do Google escreve o texto da gravação.':'Desligado: o app só grava; você digita o relato ouvindo o áudio.',4000)};
 ACT.vozTestar=async()=>{if(VOZ.on||VOZ.testando)return;if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('Este aparelho não permite gravar pelo aplicativo.',5000);VOZ.testando=true;let st;
  try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){VOZ.testando=false;return toast('O microfone não foi liberado. Permita o microfone e tente de novo.',6000)}
