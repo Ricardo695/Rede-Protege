@@ -131,6 +131,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .ocorr-tag.feriado,.ocorr-tag.decreto{background:#FFF1E6;color:#9A3412}.ocorr-tag.ferias,.ocorr-tag.licenca{background:#EAF7EE;color:#1F6B3A}
 .tab-ponto{border-collapse:collapse;width:100%;font-size:14px}.tab-ponto td,.tab-ponto th{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}
 .ocorr-linha{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+#vozBarra{position:fixed;left:50%;transform:translateX(-50%);top:10px;z-index:45;background:#c62828;color:#fff;border:0;border-radius:99px;padding:10px 18px;font-weight:700;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.3);display:flex;gap:8px;align-items:center;cursor:pointer}
+#vozBarra[hidden]{display:none!important}.voz-ponto{width:10px;height:10px;border-radius:50%;background:#fff;animation:duvPulso 1.2s infinite}
+.voz-nivel{height:10px;border-radius:99px;background:var(--soft);border:1px solid var(--line);overflow:hidden;max-width:360px}.voz-nivel[hidden]{display:none}.voz-nivel span{display:block;height:100%;width:0;background:#2E7D4F;transition:width .15s}
 .hoje-data{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--navy);color:#fff;border-radius:14px;padding:8px 16px;line-height:1.15;min-width:150px}
 .hoje-data span{font-size:12px;font-weight:600;opacity:.9}.hoje-data b{font:700 24px Archivo,sans-serif;letter-spacing:.5px}
 .btn.quebra{white-space:normal;text-align:center;line-height:1.3;padding:10px 16px;height:auto}
@@ -372,7 +375,7 @@ function ligarRecursos(){
 
 /* ================= Telas ================= */
 function render(){
- if(VOZ.on&&(S.view!==VOZ.view||(S.view==='caso'&&(S.tab!==VOZ.tab||S.casoId!==VOZ.casoId))))vozParar();
+ 
  const v=S.view; let h='';
  if(v==='setup')h=telaSetup();else if(v==='nuvemEntrar')h=telaNuvemEntrar();else if(v==='capa')h=telaCapa();else if(v==='login')h=telaLogin();else if(v==='ativar')h=telaAtivar();else if(v==='adminLogin')h=telaAdminLogin();
  else if(v==='admin'){if(S.sess?.tipo!=='admin'){S.view='adminLogin';return render()}h=moldura(telaAdmin(),'admin');setTimeout(async()=>{const el=$('#espacoInfo');if(!el)return;const e=await espacoArquivos();el.innerHTML=`Áudios, fotos e documentos guardados: <b>${e.n}</b> arquivo(s), <b>${(e.b/1048576).toFixed(1)} MB</b>. Os textos dos casos ocupam muito pouco.`},50)}
@@ -418,6 +421,10 @@ function telaCapa(){const c=Cx();const tel=c.telefone||'';
  ${semDisco?'<p class="small" style="color:#FFD18A;margin:0;text-align:center">Atenção: este navegador não permite guardar dados. Nada será salvo ao fechar.</p>':''}
  </div></div>`}
 
+function entrarConselheiro(u,senha){if(!u.ativo)return toast('Seu acesso está desativado. Fale com o administrador.');
+ const c=DB.conselhos.find(z=>z.id===u.conselhoId);const l=DB.licencas.find(z=>z.id===u.licencaId);if(!c||!l||l.status!=='ativa')return toast('Sua licença está bloqueada. Fale com a rcmsistemas.');if(l.validade<hoje())return toast('Sua licença venceu em '+fData(l.validade)+'. Fale com a rcmsistemas para renovar.');
+ DB.falhas=0;S.sess={tipo:'cons',userId:u.id,conselhoId:c.id};DB.ultimoConselho=c.id;S.ultimo=Date.now();logG('Entrou no sistema',u.nome);salvar();irParaLugar();
+ if(senha)nvAoEntrar(u,senha);else if(nvAtivo()&&u.uid){nvCliente().then(()=>{if(NV.uid===u.uid)nvIniciar();else toast('Para sincronizar com o servidor, entre uma vez com a senha.',6000)}).catch(()=>{})}}
 function telaLogin(){const c=Cx();return `<div style="min-height:100vh;display:flex;justify-content:center;background:var(--bg)"><div style="width:100%;max-width:440px;padding:40px 22px;display:flex;flex-direction:column;gap:22px">
  <button class="btn ghost sm" style="align-self:flex-start;padding:0" data-act="ir" data-v="capa">${ic('back',18)} Voltar</button>
  <div class="row"><img src="${emb(c)}" alt="" style="height:44px;width:auto"><b style="font-family:Archivo;font-size:20px;color:var(--navy2)">Rede Protege</b></div>
@@ -428,6 +435,7 @@ function telaLogin(){const c=Cx();return `<div style="min-height:100vh;display:f
   <button type="button" class="btn ghost sm" style="align-self:flex-end" data-act="esqueci">Esqueci minha senha</button>
   <button class="btn pri">Entrar</button>
  </form>
+ ${bioPode()&&bioUsuarios().length?`<button class="btn quebra" data-act="bioEntrar" style="min-height:56px;font-size:17px;border-width:2px">${ic('lock',20)} Entrar com ${BIO_NOME}</button>`:''}
  <button class="btn quebra" data-act="ir" data-v="ativar">Primeiro acesso? Usar código de ativação</button>
  ${nvAtivo()?'<button class="btn quebra" data-act="ir" data-v="nuvemEntrar">Primeira vez neste aparelho? Entrar com a conta do servidor</button>':''}
  <div class="row small mut" style="justify-content:center">${ic('lock',14)} Cada acesso fica registrado · LGPD</div>
@@ -514,11 +522,13 @@ function telaNovo(){const n=S.novo||(S.novo={});
   <div class="stack" style="gap:8px">
    ${quemHTML(false)}
    <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">
-    <button type="button" class="btn sm" id="vozBtn" data-act="voz" data-alvo="relatoNovo">${ic('mic',18)} <span id="vozTxt">Gravar o relato (a fala vira texto)</span></button>
+    <button type="button" class="btn sm" id="vozBtn" data-act="voz" data-alvo="relatoNovo">${ic('mic',18)} <span id="vozTxt">${VOZ.on?'Parar a gravação':'Gravar o relato'}</span></button>
     <button type="button" class="btn sm" data-act="sugerirSit">${ic('check',18)} Sugerir a situação pelo relato</button>
    </div>
    <p class="small" id="vozInterim" style="margin:0;font-style:italic;color:var(--navy2)"></p>
-   <p class="small mut" id="vozStatus" style="margin:0">Para a fala virar texto precisa de internet (o serviço de voz do Google faz a conversão). Sem internet, o áudio fica gravado e você digita depois. A gravação vai para a pasta do caso com selo digital; a do denunciante vai para o cofre.</p>
+   ${vozOpcoesHTML()}
+   <p class="small" id="vozStatus" style="margin:0;color:var(--navy2);font-weight:600">${esc(VOZ.status||'')}</p>
+   <p class="small mut" style="margin:0">A gravação vai para a pasta do caso com selo digital; a do denunciante vai para o cofre.</p>
    <div id="vozLista" class="small">${listaVozPend()}</div>
   </div>
  </div>
@@ -606,11 +616,13 @@ function tabRelato(x){if(garantirSintese(x))salvar();const vis=x.audios.filter(a
   ${quemHTML(true,x.tipoAt==='pedido'?'responsavel':'')}
   <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">
    <button class="btn pri">Salvar relato</button>
-   <button type="button" class="btn sm" id="vozBtn" data-act="voz" data-alvo="relatoCaso">${ic('mic',18)} <span id="vozTxt">Gravar o relato (a fala vira texto)</span></button>
+   <button type="button" class="btn sm" id="vozBtn" data-act="voz" data-alvo="relatoCaso">${ic('mic',18)} <span id="vozTxt">${VOZ.on?'Parar a gravação':'Gravar o relato'}</span></button>
    <button type="button" class="btn sm" data-act="sugerirSitCaso">${ic('check',18)} Sugerir a situação pelo relato</button>
   </div>
   <p class="small" id="vozInterim" style="margin:0;font-style:italic;color:var(--navy2)"></p>
-  <p class="small mut" id="vozStatus" style="margin:0">Para a fala virar texto precisa de internet. Sem internet, o áudio fica gravado e você digita depois. A gravação entra nos áudios do caso com selo digital; a do denunciante vai para o cofre.</p>
+  ${vozOpcoesHTML()}
+  <p class="small" id="vozStatus" style="margin:0;color:var(--navy2);font-weight:600">${esc(VOZ.status||'')}</p>
+  <p class="small mut" style="margin:0">A gravação entra nos áudios do caso com selo digital; a do denunciante vai para o cofre.</p>
   <div id="sitSugestao"></div>
   <label class="f">Síntese dos fatos <span class="h">Já vem pronta, montada pelo relato. Confira e corrija o que for preciso: é este texto que vai para os ofícios e o relatório.</span><textarea name="sintese" rows="5">${esc(x.sintese)}</textarea></label>
   <button type="button" class="btn sm" style="align-self:flex-start" data-act="refazerSintese">${ic('check',16)} Montar a síntese de novo pelo relato</button>
@@ -629,7 +641,7 @@ function blocoAudio(x,a){if(a.apagado)return `<div class="audio"><p class="small
  return `<div class="audio"><div class="stack" style="gap:8px"><b>${esc(quemRotulo(a))} · ${fData(a.data)}</b>
   <audio controls preload="metadata" data-blob="${a.id}" style="width:100%"></audio>
   <span class="small mut" style="overflow-wrap:anywhere">Selo: ${esc(a.hash.slice(0,32))}…</span>
-  <div class="row"><button class="btn sm" data-act="verificarSelo" data-id="${a.id}">Verificar selo</button>${x.status==='encerrado'?`<button class="btn sm" data-act="apagarAudio" data-id="${a.id}">Pedir para apagar</button>`:''}</div></div>
+  <div class="row"><button class="btn sm" data-act="verificarSelo" data-id="${a.id}">Verificar selo</button>${!a.transcricao?`<button class="btn sm" data-act="transcreverAudioCaso" data-id="${a.id}">Escrever o texto (IA)</button>`:''}${x.status==='encerrado'?`<button class="btn sm" data-act="apagarAudio" data-id="${a.id}">Pedir para apagar</button>`:''}</div></div>
   <label class="f">Transcrição feita pelo conselheiro<textarea data-transc="${a.id}" rows="5">${esc(a.transcricao)}</textarea><button class="btn sm" type="button" data-act="salvarTransc" data-id="${a.id}" style="align-self:flex-start">Salvar transcrição</button></label></div>`}
 
 function tabScan(x){return `<div class="card stack"><div class="row" style="justify-content:space-between"><h2>Documentos escaneados</h2>
@@ -770,7 +782,7 @@ function telaRelatorios(){const r=calcRel();const mx=Math.max(1,...Object.values
 
 /* ---------- Configurações ---------- */
 function telaConfig(){const c=Cx();return `<div class="row" style="justify-content:space-between"><h1>Configurações do Conselho</h1><button class="btn sm" data-act="sair">${ic('out',18)} Sair do sistema</button></div>
- <div class="row"><button class="btn sm" data-act="escala">${ic('folder',18)} Escala de plantão</button><button class="btn sm" data-act="ir" data-v="relatorios">${ic('chart',18)} Meu relatório</button><button class="btn sm" data-act="meusAcessos">${ic('lock',18)} Meus acessos</button><button class="btn sm" data-act="trocarSenha">Trocar minha senha</button></div>
+ <div class="row"><button class="btn sm" data-act="escala">${ic('folder',18)} Escala de plantão</button><button class="btn sm" data-act="ir" data-v="relatorios">${ic('chart',18)} Meu relatório</button><button class="btn sm" data-act="meusAcessos">${ic('lock',18)} Meus acessos</button><button class="btn sm" data-act="trocarSenha">Trocar minha senha</button>${bioPode()?(userAt()?.bio?`<button class="btn sm" data-act="bioDesligar">${ic('lock',18)} Desligar ${BIO_NOME}</button>`:`<button class="btn sm" data-act="bioAtivar">${ic('lock',18)} Entrar com ${BIO_NOME}: ativar</button>`):''}</div>
  <div class="card stack"><h2>Minha assinatura eletrônica</h2>
   ${userAt()?.assinatura?`<div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center"><img src="${userAt().assinatura}" alt="Sua assinatura" style="max-height:90px;max-width:100%"></div>`:'<p class="mut" style="margin:0">Você ainda não cadastrou sua assinatura.</p>'}
   <p class="small mut" style="margin:0">Faça sua assinatura com o dedo (celular) ou com o mouse (computador). Ela só é usada quando você toca em "Assinar eletronicamente" num documento, e fica registrada com data, hora e código de verificação.</p>
@@ -902,6 +914,9 @@ const ACT={
   if(fr.sintese.value.trim())confirmar('Montar a síntese de novo','A síntese atual será trocada por uma nova, montada pelo relato. Os ofícios já gerados não mudam.','Montar de novo',fazer);else fazer()},
  aplicarSitCaso:()=>aplicarSituacaoCaso(),
  verificarSelo:async t=>{const x=casoAtual();const a=x.audios.find(z=>z.id===t.dataset.id);const b=await idbGet('blobs',a.id);if(!b)return toast('Arquivo do áudio não encontrado neste aparelho.');const h=await shaBlob(b);toast(h===a.hash?'Selo conferido: o áudio está íntegro, sem alteração.':'ATENÇÃO: o selo não confere. O arquivo foi alterado.',5000)},
+ transcreverAudioCaso:async t=>{const x=casoAtual();const a=x?.audios.find(z=>z.id===t.dataset.id);if(!a)return;if(!DB.cfg?.chaveG)return toast('Cole primeiro a chave do Google no quadro "Dúvidas" deste aparelho.',5000);if(!navigator.onLine)return toast('Sem internet agora.',4000);
+  const b=await idbGet('blobs',a.id);if(!b)return toast('Arquivo do áudio não encontrado neste aparelho.',4000);t.disabled=true;toast('Escrevendo o texto da gravação… pode levar um minuto.',6000);
+  try{const txt=await transcreverAudio(b);if(!txt)throw new Error('vazio');a.transcricao=txt;logC(x,'Texto da gravação escrito pela IA do Google');salvar();render();toast('Pronto. Confira o texto e copie para o relato o que for preciso.',5000)}catch(e){t.disabled=false;toast(e.message==='limite'?'Limite grátis do Google atingido. Tente em alguns minutos.':'Não consegui escrever o texto agora. Tente de novo.',6000)}},
  salvarTransc:t=>{const x=casoAtual();const a=x.audios.find(z=>z.id===t.dataset.id);a.transcricao=document.querySelector(`[data-transc="${a.id}"]`).value;logC(x,'Salvou transcrição de áudio');salvar();toast('Transcrição salva.')},
  abrirCofre:t=>{S.cofreId=t.dataset.id;modal(`<h2>${ic('lock',20)} Abrir o cofre</h2><p class="small mut" style="margin:0">Só com requisição judicial ou do Ministério Público. A abertura fica registrada.</p><form data-form="cofre" class="stack"><label class="f">Quem requisitou<select name="org"><option>Poder Judiciário</option><option>Ministério Público</option></select></label><label class="f">Nº da requisição / processo<input type="text" name="num" required></label><label class="f">Sua senha<input type="password" name="s" required autocomplete="current-password"></label><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn pri">Abrir</button></div></form>`)},
  apagarAudio:t=>{const x=casoAtual();if(x.status!=='encerrado')return toast('Só é possível apagar áudio de caso encerrado.');const outros=DB.users.filter(u=>u.conselhoId===x.conselhoId&&u.id!==S.sess.userId&&u.ativo);
@@ -1325,53 +1340,141 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const VOZ={on:false,rec:null,mr:null,stream:null,chunks:[],inicio:0,alvo:null,interim:'',t:null,fim:null,quem:'denunciante',status:''};
 function fmtDur(s){s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function vozMsg(m){VOZ.status=m;const el=$('#vozStatus');if(el)el.textContent=m}
-function vozUI(){const b=$('#vozTxt');if(b)b.textContent=VOZ.on?'Parar a gravação ('+fmtDur((Date.now()-VOZ.inicio)/1000)+')':'Gravar o relato (a fala vira texto)';
+function vozUI(){const b=$('#vozTxt');if(b)b.textContent=VOZ.on?'Parar a gravação ('+fmtDur((Date.now()-VOZ.inicio)/1000)+')':'Gravar o relato';
+ let bar=document.getElementById('vozBarra');if(!bar){bar=document.createElement('button');bar.id='vozBarra';bar.type='button';bar.dataset.act='voz';bar.hidden=true;document.body.appendChild(bar)}
+ const fora=VOZ.on&&!document.getElementById('vozBtn');bar.hidden=!fora;if(fora)bar.innerHTML=`<span class="voz-ponto"></span> Gravando ${fmtDur((Date.now()-VOZ.inicio)/1000)} · tocar para parar`;
  const bt=$('#vozBtn');if(bt){bt.classList.toggle('pri',VOZ.on);bt.style.background=VOZ.on?'#c62828':'';bt.style.color=VOZ.on?'#fff':''}
  const it=$('#vozInterim');if(it)it.textContent=VOZ.on&&VOZ.interim?'Ouvindo: '+VOZ.interim:'';['vozQuem','vozPar','vozParOutro','vozOutro'].forEach(id=>{const e=$('#'+id);if(e)e.disabled=VOZ.on})}
 function vozAutoSalvar(){const el=document.getElementById(VOZ.alvo||'relatoNovo')||$('#relatoNovo')||$('#relatoCaso');const f=el&&el.closest('form[data-form]');if(f&&S.sess&&AUTOSAVE[f.dataset.form])agendar('f_'+f.dataset.form,()=>AUTOSAVE[f.dataset.form](f),300)}
 function listaVozPend(){const u=S.sess&&userAt&&userAt();const L=(u&&DB.audiosPend&&DB.audiosPend[u.id])||[];if(!L.length)return '';
  return `<div class="note" style="margin:0">${ic('lock',14)} <b>${L.length} gravação(ões) guardada(s)</b>, que vão para a pasta do caso ao salvar:<br>${L.map(a=>`${esc(quemRotulo(a,' (vai para o cofre)'))} · ${fData(a.data)} · ${fmtDur(a.dur)}`).join('<br>')}</div>`}
 async function descartarVozPend(){const u=userAt();if(!u||!DB.audiosPend||!DB.audiosPend[u.id])return;for(const a of DB.audiosPend[u.id])await idbDel('blobs',a.id);delete DB.audiosPend[u.id]}
-async function vozIniciar(alvo){if(VOZ.on)return;VOZ.alvo=alvo;VOZ.view=S.view;VOZ.tab=S.tab;VOZ.casoId=S.view==='caso'?S.casoId:null;VOZ.chunks=[];VOZ.interim='';const qq=lerQuem();if(!qq.q){toast('Escolha primeiro quem está falando.',4000);$('#vozQuem')?.focus();return}
+/* ---- Gravador do relato (refeito em dez/2026) ----
+   Celular: só grava (o celular não deixa gravar e ditar ao mesmo tempo); ao parar, a IA do Google escreve o texto, se ligada.
+   Computador: grava e o texto aparece ao vivo.
+   A gravação é salva em partes (a cada 2 min no iPhone, 3 min nos outros), tela acesa, medidor de som e retomada automática. */
+const UA_=navigator.userAgent||'';
+const EH_IOS=/iPhone|iPad|iPod/i.test(UA_)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const EH_CEL=EH_IOS||/Android/i.test(UA_);
+const VOZ_PARTE_MS=EH_IOS?120000:180000;
+function vozTranscOn(){return DB.cfg?.vozTranscrever!==false}
+function vozOpcoesHTML(){return `<div class="voz-nivel" id="vozNivelBox" hidden aria-hidden="true"><span id="vozNivel"></span></div>
+ <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><button type="button" class="btn ghost sm" data-act="vozTestar" style="padding:0 8px">${ic('mic',16)} Testar microfone</button>
+ <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-act="vozTranscToggle" ${vozTranscOn()?'checked':''}> ${EH_CEL?'Depois de parar, a IA do Google escreve o texto':'Se o texto ao vivo falhar, a IA do Google escreve depois'}</label></div>
+ <p class="small mut" style="margin:0">${EH_CEL?'No celular, durante o relato o app só grava (é o jeito seguro). Mantenha a tela acesa e não troque de aplicativo; se o celular interromper, o app retoma sozinho ao voltar.':'No computador, o texto aparece enquanto a pessoa fala.'} A transcrição envia o áudio ao Google: no plano grátis ele pode usar para treinar a IA; no plano pago, não. Desmarque para só gravar e digitar depois.</p>`}
+async function vozIniciar(alvo){if(VOZ.on||VOZ.testando)return;VOZ.alvo=alvo;VOZ.view=S.view;VOZ.tab=S.tab;VOZ.casoId=S.view==='caso'?S.casoId:null;VOZ.interim='';const qq=lerQuem();if(!qq.q){toast('Escolha primeiro quem está falando.',4000);$('#vozQuem')?.focus();return}
  if(qq.q==='responsavel'&&!qq.det){toast('Escolha quem da família está falando.',4000);($('#vozPar')||{}).focus?.();return}
  if(qq.q==='outro'&&!qq.det){toast('Escreva quem é a outra pessoa (ex.: professora, testemunha).',4000);$('#vozOutro')?.focus();return}
  VOZ.quem=qq.q;VOZ.quemDet=qq.q==='denunciante'?'':qq.det;
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Este aparelho não permite gravar pelo aplicativo. Digite o relato.',5000);return}
- try{VOZ.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}
- catch(e){toast('O microfone não foi liberado. Permita o microfone (no cadeado ao lado do endereço, ou nas permissões do aplicativo) e toque de novo.',7000);return}
- VOZ.mr=null;try{const tipos=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'];const mt=window.MediaRecorder&&tipos.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));
-  try{VOZ.mr=new MediaRecorder(VOZ.stream,Object.assign({audioBitsPerSecond:24000},mt?{mimeType:mt}:{}))}catch(e2){VOZ.mr=mt?new MediaRecorder(VOZ.stream,{mimeType:mt}):new MediaRecorder(VOZ.stream)}VOZ.mr.ondataavailable=ev=>{if(ev.data&&ev.data.size)VOZ.chunks.push(ev.data)};VOZ.mr.onstop=vozGuardar;VOZ.mr.start(1000)}catch(e){VOZ.mr=null}
- VOZ.on=true;VOZ.inicio=Date.now();
- if(!navigator.onLine)vozMsg('Gravando sem internet. O áudio fica guardado; o texto você digita depois, ouvindo a gravação na pasta do caso.');
- else if(SR){vozMsg('Gravando e transformando em texto… Fale perto do microfone. Confira e corrija o texto depois.');vozSR()}
- else if(DITA){vozMsg('Gravando e transformando em texto…');if(!ditando)ditar(alvo)}
- else vozMsg('Gravando. Este aparelho não transforma voz em texto; o áudio fica guardado para você digitar depois.');
- if(!VOZ.mr)vozMsg('Este aparelho não consegue guardar o áudio, mas a fala continua virando texto.');
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('Este aparelho não permite gravar pelo aplicativo. Digite o relato.',5000);return}
+ if(!(await vozAbrirMic()))return;
+ VOZ.on=true;VOZ.inicio=Date.now();VOZ.parteN=0;VOZ.fila=[];VOZ.ultSom=Date.now();VOZ.textoAoVivo=false;VOZ.marca=new Date();
+ vozNovaParte();vozMedidor();vozTelaAcesa(true);
+ if(!EH_CEL&&navigator.onLine&&SR){vozMsg('Gravando e transformando em texto… Fale perto do microfone.');vozSR();VOZ.textoAoVivo=true}
+ else if(!EH_CEL&&navigator.onLine&&DITA){vozMsg('Gravando e transformando em texto…');if(!ditando)ditar(alvo);VOZ.textoAoVivo=true}
+ else vozMsg(EH_CEL?('Gravando… Mantenha a tela acesa e o celular perto de quem fala.'+(vozTranscOn()&&DB.cfg?.chaveG?' O texto aparece quando você parar.':'')):'Gravando. Este aparelho não transforma voz em texto ao vivo.');
  vozUI();clearInterval(VOZ.t);VOZ.t=setInterval(vozUI,1000)}
+async function vozAbrirMic(){try{VOZ.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+ catch(e){toast(EH_IOS?'O microfone não foi liberado. No iPhone: Ajustes → Safari (ou o app) → Microfone → Permitir, e toque de novo.':'O microfone não foi liberado. Permita o microfone nas permissões do aplicativo ou do navegador e toque de novo.',8000);return false}
+ const tr=VOZ.stream.getAudioTracks()[0];if(tr)tr.onended=()=>{if(VOZ.on){VOZ.caiu=true;vozMsg('O celular interrompeu o microfone. Ao voltar para o app, a gravação é retomada sozinha.')}};return true}
+function vozTipo(){const tipos=EH_IOS?['audio/mp4','audio/aac']:['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'];return tipos.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||''}
+function vozNovaParte(){if(!VOZ.stream)return;const mt=vozTipo();let mr;try{mr=new MediaRecorder(VOZ.stream,Object.assign({audioBitsPerSecond:EH_IOS?64000:32000},mt?{mimeType:mt}:{}))}catch(e){try{mr=mt?new MediaRecorder(VOZ.stream,{mimeType:mt}):new MediaRecorder(VOZ.stream)}catch(e2){vozMsg('Este aparelho não conseguiu iniciar a gravação. Digite o relato.');return}}
+ const p={n:++VOZ.parteN,chunks:[],ini:Date.now(),mr};mr.ondataavailable=ev=>{if(ev.data&&ev.data.size)p.chunks.push(ev.data)};
+ mr.onstop=async()=>{const dur=(Date.now()-p.ini)/1000;if(VOZ.on&&VOZ.mr===mr&&!VOZ.caiu)vozNovaParte();await vozSalvarParte(p,dur);if(p.fim)p.fim()};
+ mr.onerror=()=>{vozMsg('A gravação teve um erro e foi reiniciada.');try{mr.state!=='inactive'&&mr.stop()}catch(e){}};
+ VOZ.mr=mr;VOZ.parte=p;try{EH_IOS?mr.start():mr.start(1000)}catch(e){vozMsg('Não consegui iniciar a gravação.');return}
+ clearTimeout(VOZ.rot);VOZ.rot=setTimeout(()=>{if(VOZ.on&&VOZ.mr===mr){try{mr.stop()}catch(e){}}},VOZ_PARTE_MS)}
+function vozMedidor(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;VOZ.ctx=new AC();const src=VOZ.ctx.createMediaStreamSource(VOZ.stream);const an=VOZ.ctx.createAnalyser();an.fftSize=512;src.connect(an);const buf=new Uint8Array(an.fftSize);
+ clearInterval(VOZ.nivT);VOZ.nivT=setInterval(()=>{if(!VOZ.on)return;an.getByteTimeDomainData(buf);let s=0;for(const v of buf){const d=(v-128)/128;s+=d*d}const rms=Math.sqrt(s/buf.length);const pct=Math.min(100,Math.round(rms*400));
+  const el=$('#vozNivel');if(el)el.style.width=pct+'%';const bx=$('#vozNivelBox');if(bx)bx.hidden=false;
+  if(pct>4)VOZ.ultSom=Date.now();else if(Date.now()-VOZ.ultSom>10000&&!VOZ.avisouSil){VOZ.avisouSil=true;vozMsg('Não estou captando som há 10 segundos. Confira se o microfone não está tapado e se a pessoa está perto.')}
+  if(pct>4&&VOZ.avisouSil){VOZ.avisouSil=false;vozMsg('Som captado de novo. Gravando…')}},200)}catch(e){}}
+async function vozTelaAcesa(on){try{if(on){if('wakeLock' in navigator)VOZ.wake=await navigator.wakeLock.request('screen')}else{await VOZ.wake?.release?.();VOZ.wake=null}}catch(e){}}
+async function vozRetomar(){if(!VOZ.on)return;const tr=VOZ.stream?.getAudioTracks?.()[0];const ok=tr&&tr.readyState==='live'&&VOZ.mr&&VOZ.mr.state==='recording';vozTelaAcesa(true);if(ok&&!VOZ.caiu)return;
+ VOZ.caiu=true;try{VOZ.mr&&VOZ.mr.state!=='inactive'&&VOZ.mr.stop()}catch(e){}try{VOZ.stream&&VOZ.stream.getTracks().forEach(t=>t.stop())}catch(e){}
+ await new Promise(r=>setTimeout(r,400));if(!VOZ.on)return;if(!(await vozAbrirMic())){vozMsg('Não consegui retomar a gravação. Toque em "Parar" e depois em "Gravar" de novo.');return}VOZ.caiu=false;try{VOZ.ctx?.close?.()}catch(e){}vozMedidor();vozNovaParte();toast('Gravação retomada. O trecho anterior ficou guardado.',5000);vozMsg('Gravação retomada (nova parte). Mantenha a tela acesa.')}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&VOZ.on)vozRetomar()});
 function vozSR(){let r;try{r=new SR()}catch(e){return}r.lang='pt-BR';r.continuous=true;r.interimResults=true;VOZ.rec=r;
  r.onresult=ev=>{let fin='',tmp='';for(let i=ev.resultIndex;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)fin+=t;else tmp+=t}
-  if(fin.trim()){const el=document.getElementById(VOZ.alvo);if(el){el.value=(el.value.trim()?el.value.replace(/\s*$/,' '):'')+fin.trim();el.scrollTop=el.scrollHeight;vozAutoSalvar()}}
+  if(fin.trim()){VOZ.teveTexto=true;const el=document.getElementById(VOZ.alvo);if(el){el.value=(el.value.trim()?el.value.replace(/\s*$/,' '):'')+fin.trim();el.scrollTop=el.scrollHeight;vozAutoSalvar()}}
   VOZ.interim=tmp;vozUI()};
- r.onerror=ev=>{if(ev.error==='no-speech'||ev.error==='aborted')return;if(VOZ.rec===r)VOZ.rec=null;
-  vozMsg(({network:'A conexão com o serviço de voz falhou. O áudio continua sendo gravado; o texto você digita depois.','not-allowed':'O serviço de voz não foi permitido. O áudio continua sendo gravado.','service-not-allowed':'O serviço de voz não está disponível neste aparelho. O áudio continua sendo gravado.','audio-capture':'Neste aparelho não dá para gravar e transformar em texto ao mesmo tempo. O áudio continua sendo gravado.'})[ev.error]||'O texto parou de ser gerado. O áudio continua sendo gravado.')};
- r.onend=()=>{if(VOZ.on&&VOZ.rec===r){try{r.start()}catch(e){}}};
- try{r.start()}catch(e){VOZ.rec=null}}
-function vozParar(){return new Promise(ok=>{if(!VOZ.on)return ok();VOZ.on=false;clearInterval(VOZ.t);
+ r.onerror=ev=>{if(ev.error==='no-speech'||ev.error==='aborted')return;if(VOZ.rec===r)VOZ.rec=null;VOZ.textoAoVivo=false;
+  vozMsg('O texto ao vivo parou ('+(ev.error||'erro')+'). O áudio continua sendo gravado'+(vozTranscOn()&&DB.cfg?.chaveG?' e o texto será escrito quando você parar.':'.'))};
+ r.onend=()=>{if(VOZ.on&&VOZ.rec===r){setTimeout(()=>{if(VOZ.on&&VOZ.rec===r){try{r.start()}catch(e){VOZ.rec=null;VOZ.textoAoVivo=false}}},250)}};
+ try{r.start()}catch(e){VOZ.rec=null;VOZ.textoAoVivo=false}}
+function vozParar(){return new Promise(ok=>{if(!VOZ.on)return ok();VOZ.on=false;clearInterval(VOZ.t);clearInterval(VOZ.nivT);clearTimeout(VOZ.rot);vozTelaAcesa(false);
  if(VOZ.rec){const r=VOZ.rec;VOZ.rec=null;try{r.stop()}catch(e){}}
  if(ditando&&DITA)DITA.stop().catch(()=>{});
- VOZ.interim='';vozUI();
- if(VOZ.mr&&VOZ.mr.state!=='inactive'){VOZ.fim=ok;setTimeout(()=>{if(VOZ.fim===ok){VOZ.fim=null;ok()}},8000);try{VOZ.mr.stop()}catch(e){VOZ.fim=null;vozFechar();ok()}}else{vozFechar();ok()}})}
-function vozFechar(){try{VOZ.stream&&VOZ.stream.getTracks().forEach(t=>t.stop())}catch(e){}VOZ.stream=null}
-async function vozGuardar(){const fim=VOZ.fim;VOZ.fim=null;vozFechar();
- try{const tipo=(VOZ.mr&&VOZ.mr.mimeType)||'audio/webm';const blob=new Blob(VOZ.chunks,{type:tipo});VOZ.chunks=[];const dur=(Date.now()-VOZ.inicio)/1000;
-  if(blob.size>1000){const u=userAt();const id=uid();const h=await shaBlob(blob);await idbPut('blobs',id,blob);const d=new Date();const ext=tipo.includes('mp4')?'m4a':tipo.includes('ogg')?'ogg':'webm';
-   if(VOZ.casoId){const x=DB.casos.find(z=>z.id===VOZ.casoId);if(x){const fr=document.querySelector('form[data-form="relato"]');if(fr&&S.casoId===x.id){x.relato=fr.relato.value;x.sintese=fr.sintese.value}const cofre=x.tipoAt!=='pedido'&&VOZ.quem==='denunciante';
-    x.audios.push({id,quem:VOZ.quem,quemDet:VOZ.quemDet||'',nome:'Relato '+pad(d.getDate())+'-'+pad(d.getMonth()+1)+' '+pad(d.getHours())+'h'+pad(d.getMinutes())+'.'+ext,tipo,tamanho:blob.size,hash:h,data:agora(),dur,cofre,transcricao:''});
-    logC(x,'Gravou o relato em áudio ('+quemRotulo({quem:VOZ.quem,quemDet:VOZ.quemDet})+')'+(cofre?' – guardado no cofre':''));salvar();if(S.view==='caso'&&S.casoId===x.id)render();toast(cofre?'Gravação do denunciante guardada no cofre.':'Gravação guardada nos áudios do caso.',4000)}if(fim)fim();return}
-   DB.audiosPend=DB.audiosPend||{};(DB.audiosPend[u.id]=DB.audiosPend[u.id]||[]).push({id,quem:VOZ.quem,quemDet:VOZ.quemDet||'',nome:'Relato '+pad(d.getDate())+'-'+pad(d.getMonth()+1)+' '+pad(d.getHours())+'h'+pad(d.getMinutes())+'.'+ext,tipo,tamanho:blob.size,hash:h,data:agora(),dur});
-   salvar();const L=$('#vozLista');if(L)L.innerHTML=listaVozPend();vozMsg('Gravação guardada ('+fmtDur(dur)+'). Confira o texto do relato e corrija o que for preciso.')}}
- catch(e){console.error(e);toast('Não foi possível guardar a gravação.')}
- if(fim)fim()}
+ VOZ.interim='';vozUI();const bx=$('#vozNivelBox');if(bx)bx.hidden=true;
+ const fim=()=>{vozFechar();ok();vozDepois()};
+ const p=VOZ.parte;if(VOZ.mr&&VOZ.mr.state!=='inactive'&&p){let feito=false;const f2=()=>{if(feito)return;feito=true;fim()};p.fim=f2;setTimeout(f2,10000);try{VOZ.mr.stop()}catch(e){f2()}}else fim()})}
+function vozFechar(){try{VOZ.stream&&VOZ.stream.getTracks().forEach(t=>t.stop())}catch(e){}VOZ.stream=null;try{VOZ.ctx?.close?.()}catch(e){}VOZ.ctx=null}
+async function vozSalvarParte(p,dur){try{const tipo=(p.mr&&p.mr.mimeType)||vozTipo()||'audio/webm';const blob=new Blob(p.chunks,{type:tipo});p.chunks=[];if(blob.size<1000)return;
+  const u=userAt();if(!u)return;const id=uid();const h=await shaBlob(blob);await idbPut('blobs',id,blob);const d=VOZ.marca||new Date();const ext=tipo.includes('mp4')||tipo.includes('aac')?'m4a':tipo.includes('ogg')?'ogg':'webm';
+  const nome='Relato '+pad(d.getDate())+'-'+pad(d.getMonth()+1)+' '+pad(d.getHours())+'h'+pad(d.getMinutes())+(p.n>1||VOZ.on?' parte '+p.n:'')+'.'+ext;
+  const reg={id,quem:VOZ.quem,quemDet:VOZ.quemDet||'',nome,tipo,tamanho:blob.size,hash:h,data:agora(),dur,transcricao:''};
+  if(VOZ.casoId){const x=DB.casos.find(z=>z.id===VOZ.casoId);if(x){const fr=document.querySelector('form[data-form="relato"]');if(fr&&S.casoId===x.id){x.relato=fr.relato.value;x.sintese=fr.sintese.value}reg.cofre=x.tipoAt!=='pedido'&&VOZ.quem==='denunciante';x.audios.push(reg);
+    logC(x,'Gravou o relato em áudio, parte '+p.n+' ('+quemRotulo({quem:VOZ.quem,quemDet:VOZ.quemDet})+')'+(reg.cofre?' – guardado no cofre':''))}}
+  else{DB.audiosPend=DB.audiosPend||{};(DB.audiosPend[u.id]=DB.audiosPend[u.id]||[]).push(reg)}
+  salvar();VOZ.fila.push({reg,blob,casoId:VOZ.casoId,alvo:VOZ.alvo});const L=$('#vozLista');if(L)L.innerHTML=listaVozPend();
+  if(VOZ.on)vozMsg('Parte '+p.n+' guardada ('+fmtDur(dur)+'). Continua gravando…')}
+ catch(e){console.error(e);toast('Não foi possível guardar um trecho da gravação.',5000)}}
+async function vozDepois(){const fila=VOZ.fila||[];VOZ.fila=[];const tot=fila.reduce((s,f)=>s+(f.reg.dur||0),0);
+ if(!fila.length){vozMsg('Não foi captado áudio suficiente. Use "Testar microfone" e tente de novo.');return}
+ const x=VOZ.casoId&&DB.casos.find(z=>z.id===VOZ.casoId);if(x&&S.view==='caso'&&S.casoId===x.id)render();
+ toast((fila.length>1?fila.length+' partes guardadas':'Gravação guardada')+' ('+fmtDur(tot)+')'+(fila[0].reg.cofre?' no cofre.':'.'),4500);
+ const precisa=EH_CEL||!VOZ.teveTexto;VOZ.teveTexto=false;
+ if(!precisa){vozMsg('Gravação guardada ('+fmtDur(tot)+'). Confira o texto do relato e corrija o que for preciso.');return}
+ if(!vozTranscOn()){vozMsg('Gravação guardada ('+fmtDur(tot)+'). Ouça na pasta do caso e digite o relato.');return}
+ if(!DB.cfg?.chaveG){vozMsg('Gravação guardada ('+fmtDur(tot)+'). Para o texto sair sozinho, cole a chave do Google no quadro "Dúvidas" deste aparelho.');return}
+ if(!navigator.onLine){vozMsg('Gravação guardada ('+fmtDur(tot)+'). Sem internet agora: o texto pode ser escrito depois, em "Transcrever" na lista de áudios do caso.');return}
+ for(let i=0;i<fila.length;i++){vozMsg('Escrevendo o texto da gravação'+(fila.length>1?' (parte '+(i+1)+' de '+fila.length+')':'')+'… pode continuar usando o app.');
+  try{const t=await transcreverAudio(fila[i].blob);vozColocarTexto(fila[i],t)}catch(e){vozMsg('Não consegui escrever o texto da parte '+(i+1)+(e.message==='limite'?' (limite grátis do Google; tente em alguns minutos).':'.')+' O áudio está guardado.');return}}
+ vozMsg('Pronto: o texto da gravação foi colocado no relato. Confira e corrija o que for preciso.')}
+const VOZ_PROMPT='Transcreva fielmente, palavra por palavra, este áudio em português do Brasil. É o relato de um atendimento do Conselho Tutelar. Não resuma, não mude o sentido, não invente e não comente. Use pontuação. Se um trecho estiver inaudível, escreva [inaudível]. Responda somente com a transcrição.';
+async function paraWav16k(blob){const ab=await blob.arrayBuffer();const AC=window.AudioContext||window.webkitAudioContext;const ctx=new AC();let buf;
+ try{buf=await new Promise((ok,er)=>{const pr=ctx.decodeAudioData(ab,ok,er);if(pr&&pr.then)pr.then(ok,er)})}finally{try{ctx.close()}catch(e){}}
+ const sr=16000,len=Math.max(1,Math.ceil(buf.duration*sr));const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;const off=new OAC(1,len,sr);const src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start(0);const r=await off.startRendering();const d=r.getChannelData(0);
+ const dv=new DataView(new ArrayBuffer(44+d.length*2));const w=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i))};
+ w(0,'RIFF');dv.setUint32(4,36+d.length*2,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,sr,true);dv.setUint32(28,sr*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,d.length*2,true);
+ for(let i=0;i<d.length;i++){const s=Math.max(-1,Math.min(1,d[i]));dv.setInt16(44+i*2,s<0?s*0x8000:s*0x7fff,true)}return new Blob([dv],{type:'audio/wav'})}
+async function transcreverAudio(blob){let b=blob,mime='audio/wav';try{b=await paraWav16k(blob)}catch(e){b=blob;mime=(blob.type||'audio/mp4').split(';')[0]}
+ const data=await b64DeBlob(b);const r=await duvGoogleCorpo(DB.cfg.chaveG,{contents:[{role:'user',parts:[{inlineData:{mimeType:mime,data}},{text:VOZ_PROMPT}]}],generationConfig:{temperature:0,maxOutputTokens:8192},tempo:120000},240000);
+ return String(r.t||'').replace(/^["“]|["”]$/g,'').trim()}
+function vozColocarTexto(f,t){if(!t)return;f.reg.transcricao=t;const el=document.getElementById(f.alvo);
+ if(el&&(!f.casoId||S.casoId===f.casoId)){el.value=(el.value.trim()?el.value.replace(/\s*$/,'\n'):'')+t;el.scrollTop=el.scrollHeight;vozAutoSalvar()}
+ else if(f.casoId){const x=DB.casos.find(z=>z.id===f.casoId);if(x){x.relato=(x.relato?x.relato.replace(/\s*$/,'\n'):'')+t;logC(x,'Texto da gravação colocado no relato (IA do Google)')}}
+ salvar()}
+/* ---- Entrar com Face ID / digital (só no celular) ----
+   Usa o desbloqueio do próprio aparelho (WebAuthn). A senha continua valendo como reserva. */
+const BIO_NOME=EH_IOS?'Face ID':'digital ou rosto';
+function bioPode(){return EH_CEL&&!!(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.create)&&location.protocol==='https:'}
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const deB64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+function bioUsuarios(){return (DB.users||[]).filter(u=>u.bio&&u.bio.id&&u.ativo!==false)}
+async function bioAtivar(){const u=userAt();if(!u||!bioPode())return toast('Este aparelho não permite entrar com '+BIO_NOME+' pelo app.',5000);
+ try{if(PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()))return toast('Ative primeiro o '+BIO_NOME+' (ou a senha de bloqueio) nas configurações do celular.',6000);
+  const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Rede Protege',id:location.hostname},
+   user:{id:new TextEncoder().encode(u.id),name:u.email||u.cpf||u.nome,displayName:u.nome},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+   authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000,attestation:'none'}});
+  if(!cred)return;u.bio={id:b64u(cred.rawId),em:agora()};logG('Ativou a entrada com '+BIO_NOME+' neste aparelho',u.nome);salvar();render();toast('Pronto! Na próxima vez, toque em "Entrar com '+BIO_NOME+'".',5000)}
+ catch(e){if(e&&e.name==='NotAllowedError')return toast('Cancelado.',3000);toast('Não foi possível ativar: '+(e&&e.message||'erro'),6000)}}
+function bioDesligar(){const u=userAt();if(!u)return;delete u.bio;logG('Desligou a entrada com '+BIO_NOME+' neste aparelho',u.nome);salvar();render();toast('Entrada com '+BIO_NOME+' desligada neste aparelho.',4000)}
+async function bioEntrar(){if(bloqueado())return;const us=bioUsuarios();if(!us.length)return;
+ try{const r=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,userVerification:'required',timeout:60000,
+   allowCredentials:us.map(u=>({type:'public-key',id:deB64u(u.bio.id),transports:['internal']}))}});
+  const id=r&&b64u(r.rawId);const u=us.find(z=>z.bio.id===id);if(!u)return toast('Não reconheci esta conta neste aparelho. Entre com a senha.',5000);
+  logG('Entrou com '+BIO_NOME,u.nome);entrarConselheiro(u,null)}
+ catch(e){if(e&&e.name==='NotAllowedError')return toast('Não reconhecido ou cancelado. Tente de novo ou entre com a senha.',5000);toast('Não foi possível entrar com '+BIO_NOME+'. Use a senha.',5000)}}
+ACT.bioAtivar=()=>bioAtivar();ACT.bioDesligar=()=>bioDesligar();ACT.bioEntrar=()=>bioEntrar();
+ACT.vozTranscToggle=t=>{DB.cfg=DB.cfg||{};DB.cfg.vozTranscrever=!!t.checked;salvarLocal();toast(t.checked?'Ligado: a IA do Google escreve o texto da gravação.':'Desligado: o app só grava; você digita o relato ouvindo o áudio.',4000)};
+ACT.vozTestar=async()=>{if(VOZ.on||VOZ.testando)return;if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('Este aparelho não permite gravar pelo aplicativo.',5000);VOZ.testando=true;let st;
+ try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){VOZ.testando=false;return toast('O microfone não foi liberado. Permita o microfone e tente de novo.',6000)}
+ const mt=vozTipo();const mr=mt?new MediaRecorder(st,{mimeType:mt}):new MediaRecorder(st);const ch=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
+ mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());VOZ.testando=false;const b=new Blob(ch,{type:mr.mimeType||mt||'audio/webm'});if(b.size<500){vozMsg('O teste não captou som. Confira a permissão do microfone.');return}
+  const a=new Audio(URL.createObjectURL(b));vozMsg('Tocando o teste… se você ouviu sua voz, o microfone está funcionando.');a.play().catch(()=>vozMsg('Gravou o teste, mas o aparelho não deixou tocar automaticamente.'))};
+ mr.start();vozMsg('Testando: fale algo por 3 segundos…');setTimeout(()=>{try{mr.stop()}catch(e){}},3000)};
+
 
 /* ================= Sugerir a situação pelo relato (funciona no aparelho, nada é enviado) ================= */
 const SIT_PALAVRAS={
@@ -1831,9 +1934,7 @@ const FORM={
  login:async f=>{if(bloqueado())return;const u0=norm(f.u.value),ud=digitos(f.u.value);const u=DB.users.find(z=>(ud.length===11&&digitos(z.cpf)===ud)||(z.email&&norm(z.email)===u0));
   if(u&&await sha(u.salt+f.s.value)!==u.hash&&nvAtivo()&&u.uid&&navigator.onLine){try{await nvEntrar(u.email,f.s.value);u.salt=uid();u.hash=await sha(u.salt+f.s.value)}catch(e){}}
   if(!u||await sha(u.salt+f.s.value)!==u.hash)return falhou('CPF/e-mail ou senha incorretos.');
-  if(!u.ativo)return toast('Seu acesso está desativado. Fale com o administrador.');
-  const c=DB.conselhos.find(z=>z.id===u.conselhoId);const l=DB.licencas.find(z=>z.id===u.licencaId);if(!c||!l||l.status!=='ativa')return toast('Sua licença está bloqueada. Fale com a rcmsistemas.');if(l.validade<hoje())return toast('Sua licença venceu em '+fData(l.validade)+'. Fale com a rcmsistemas para renovar.');
-  DB.falhas=0;S.sess={tipo:'cons',userId:u.id,conselhoId:c.id};DB.ultimoConselho=c.id;S.ultimo=Date.now();logG('Entrou no sistema',u.nome);salvar();irParaLugar();nvAoEntrar(u,f.s.value)},
+  entrarConselheiro(u,f.s.value)},
  nvLigar:async f=>{const u=userAt();if(await sha(u.salt+f.s.value)!==u.hash)return toast('A senha não confere com a sua senha do app.');const email=f.email.value.trim().toLowerCase(),cod=f.cod.value.trim().toUpperCase();
   try{const r=await nvCriarConta(email,f.s.value);if(r.session){NV.uid=r.user.id;await nvConcluirLigacao(u,cod,email);modal('');return render()}nvMeta().pendente={userId:u.id,email,codigo:cod};salvarLocal();modal('');render();toast('Enviamos uma mensagem para '+email+'. Clique no link de confirmação e depois em "Já confirmei".',9000)}
   catch(e){if(/already/i.test(String(e?.message))){try{await nvEntrar(email,f.s.value);await nvConcluirLigacao(u,cod,email);modal('');return render()}catch(e2){return toast(nvMsgErro(e2),7000)}}toast(nvMsgErro(e),7000)}},
@@ -1859,7 +1960,7 @@ const FORM={
    denunciado:{nome:o.d_nome,apelido:o.d_apelido,contato:o.d_contato,idade:o.d_idade,endereco:o.d_end,rg:o.d_rg,orgaoExp:o.d_oe,nascimento:o.d_nasc,cpf:o.d_cpf},
    tipos:o.tipos||[],relato:o.relato||'',sintese:'',atendimentos:[{data:agora(),descricao:o.tipoAt==='pedido'?'Atendimento inicial: pedido de ajuda da família'+(o.servico?' ('+o.servico+')':''):'Atendimento inicial: '+({presencial:'presencial no Conselho',telefone:'por telefone',anonima:'denúncia anônima',outro:'encaminhamento de órgão'}[o.origem]||''),por:u.nome}],
    audios:[],scans:[],encaminhamentos:[],documentos:[],sipia:{lancado:false,numero:'',data:'',passos:{}},log:[]};
-  const pend=(DB.audiosPend||{})[u.id]||[];pend.forEach(a=>{const cofre=x.tipoAt!=='pedido'&&a.quem==='denunciante';x.audios.push(Object.assign({},a,{cofre,transcricao:''}))});if(DB.audiosPend)delete DB.audiosPend[u.id];
+  const pend=(DB.audiosPend||{})[u.id]||[];pend.forEach(a=>{const cofre=x.tipoAt!=='pedido'&&a.quem==='denunciante';x.audios.push(Object.assign({},a,{cofre,transcricao:a.transcricao||''}))});if(DB.audiosPend)delete DB.audiosPend[u.id];
   DB.casos.push(x);logC(x,'Criou o caso');garantirSintese(x);pend.forEach(a=>logC(x,`Gravou o relato em áudio (${quemRotulo(a)})${x.tipoAt!=='pedido'&&a.quem==='denunciante'?' – guardado no cofre':''}`));S.novo=null;if(DB.rascunhos)delete DB.rascunhos[u.id];salvar();S.casoId=x.id;S.tab=x.tipos.length?'guia':'resumo';toast('Caso '+x.numero+' criado.');go('caso')},
  resumo:f=>{const x=casoAtual();aplicarResumo(f,x);logC(x,'Atualizou cadastros'+(x.denunciado?.nome&&!docsPendentes(x).length?' (documentos do denunciado completos)':''));salvar();toast('Cadastros salvos.');render()},
  relato:f=>{const x=casoAtual();x.relato=f.relato.value;x.sintese=f.sintese.value;garantirSintese(x);logC(x,'Atualizou relato/síntese');salvar();render();toast('Relato salvo.')},
