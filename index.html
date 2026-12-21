@@ -1151,6 +1151,9 @@ function normalizarEscala(e){if(!e)return;['dias','original','rascunhoDias'].for
 function plantaoInfo(dia){const c=Cx();const e=escalaDe(c,mesDe(dia));if(!e)return null;const x=diaObj(e.dias?.[dia]);const t=e.trocas?.[dia];return x.cel?{nome:x.cel,outros:x.outros,apoio:apoioDoDia(e,x,c,dia),sobreAviso:x.sobreAviso,troca:t,x}:null}
 function podeEditarDias(e){return S.sess?.tipo==='admin'||!e.original||e.pendenteOriginal||S.escEditarTroca===S.escMes}
 function pedidosParaMim(){const c=Cx();const eu=meuNomeEscala();if(!eu)return [];const out=[];Object.entries(DB.escalas?.[c.id]||{}).forEach(([m,e])=>(e.pedidos||[]).forEach(pd=>{if(pd.status==='pendente'&&nomeCons(pd.para,c)===eu)out.push({...pd,mes:m})}));return out}
+/* Dias do mês seguinte que vêm na mesma imagem da escala: só mostra, como na folha */
+function diasExtrasHTML(c,e,nomes){const ex=Object.keys(e?.extrasDias||{}).sort();if(!ex.length)return '';
+ return `<div class="small" style="margin:12px 0 4px;font-weight:700;color:var(--navy)">Também nesta folha</div><div class="stack" style="gap:0">${ex.map(d=>{const e2=escalaDe(c,mesDe(d));const v=e2?.dias?.[d]||e.extrasDias[d];return linhaDia(d,diaObj(v),nomes,false,e2?.trocas?.[d])}).join('')}</div>`}
 function linhaDia(d,x,nomes,editar,t){const dt=new Date(...d.split('-').map((v,i)=>i===1?v-1:+v));const ehHoje=d===hoje();const rot=`${d.slice(8)}/${d.slice(5,7)} ${DSEM[dt.getDay()]}${ehHoje?' · hoje':''}`;
  if(!editar)return `<div class="esc-linha${ehHoje?' hoje':''}"><span class="small">${rot}</span><span>${x.cel?`<span class="cel">${ic('tel',14,'#fff')} ${esc(x.cel)}</span>`:'<span class="mut small">—</span>'}${x.outros.length?`<span class="small mut"> · ${x.outros.map(esc).join(', ')}</span>`:''}${(()=>{const c=Cx();const ap=apoioDoDia(null,x,c,d);const oc=ocorrDoDia(d,c);return (ap.length?`<br><span class="small mut">Apoio: ${apoioTxt(ap)}</span>`:'')+sobreAvisoTxt(x,d,c)+(oc.length?`<br>${ocorrEtiquetas(oc)}`:'')+ocorrAlertas(x,d,c)})()}${t?`<br><span class="small" style="color:#B54708">Trocado com ${esc(t.de)} · ${esc(t.por)} · ${fData(t.em)}</span>`:''}</span></div>`;
  return `<div class="esc-linha${ehHoje?' hoje':''}"><span class="small">${rot}</span><span class="stack" style="gap:6px"><label class="row" style="gap:6px"><span class="cel" aria-hidden="true">${ic('tel',14,'#fff')}</span><select name="c_${d}" aria-label="Com o celular em ${fData(d)}" style="flex:1"><option value="">—</option>${nomes.map(n=>`<option ${n===x.cel?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
@@ -1188,6 +1191,7 @@ function modalEscala(){const c=Cx();const m=S.escMes||mesDe(hoje());const e0=esc
  <form data-form="escala" class="card stack" style="padding:14px"><h3>3. Conferir e salvar</h3>
   <p class="small mut" style="margin:0">${editar?(e.original&&S.sess?.tipo!=='admin'?'<b>Modo troca:</b> mude o conselheiro do celular no dia que foi trocado e toque em Salvar. A troca fica anotada no dia ("Trocado com…"), com o seu nome, data e hora. A escala original continua guardada.':`Em cada dia, escolha quem fica <b>com o celular</b> (destaque verde) e marque os demais de plantão. ${e.original?'(modo administrador)':'Depois de salva, esta vira a escala original do mês.'}`):'Escala salva. Para mudar, use <b>Trocar o plantão do dia</b>.'}</p>
   <div class="stack" style="gap:0">${diasDoMes(m).map(d=>linhaDia(d,diaObj(diasForm[d]),nomes,editar,e.trocas?.[d])).join('')}</div>
+  ${diasExtrasHTML(c,e,nomes)}
   ${editar?`<button class="btn pri">Salvar escala de ${esc(mesNome)}</button>`:''}
   <p class="small mut" style="margin:0">Nada é apagado: fotos anteriores, trocas e quem alterou ficam registrados. Nesta versão, ficam neste aparelho; com o servidor, aparecerão para os 5 conselheiros.</p>
  </form>
@@ -1244,7 +1248,8 @@ ACT.escalaIA=async()=>{const c=Cx(),m=S.escMes,e=escalaDe(c,m);const b=await idb
   Object.entries(out.dias||{}).forEach(([d,v])=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!v)return;let x=typeof v==='object'?{cel:String(v.cel||''),outros:(v.outros||[]).map(String),apoio:(v.apoio||[]).map(String)}:diaObj(String(v));
    x=separarEquipe(x,c);const sa=lerSobreAviso(typeof v==='object'?v.sobre_aviso||v.sobreAviso:null,c);if(sa.length){x.sobreAviso=sa;x.apoio=x.apoio.filter(nm=>!sa.includes(nm))}
    if(!(x.cel||x.outros.length||x.apoio.length||sa.length))return;if(d.startsWith(m)){dias[d]=x;n++}else(outrosMeses[d.slice(0,7)]=outrosMeses[d.slice(0,7)]||{})[d]=x});
-  DB.escalas[c.id][m]=Object.assign(e,{dias,apoioMes:[],rascunhoDias:null,pendenteOriginal:true});registrarEsc(e,'Leitura automática da foto ('+n+' dias)');
+  const extrasDias={};Object.values(outrosMeses).forEach(dd=>Object.assign(extrasDias,dd));
+  DB.escalas[c.id][m]=Object.assign(e,{dias,extrasDias,apoioMes:[],rascunhoDias:null,pendenteOriginal:true});registrarEsc(e,'Leitura automática da foto ('+n+' dias)');
   let extra='';Object.entries(outrosMeses).forEach(([mm,dd])=>{if(mm<m)return;const e2=DB.escalas[c.id][mm]||(DB.escalas[c.id][mm]={dias:{}});normalizarEscala(e2);if(e2.original&&!e2.pendenteOriginal)return;let k=0;Object.entries(dd).forEach(([d,x])=>{if(!e2.dias[d]){e2.dias[d]=x;k++}});if(k){e2.daFolhaDe=m;registrarEsc(e2,k+' dia(s) vindos da folha de '+nomeMes(m));extra+=` ${k} dia(s) de ${nomeMes(mm)} também foram guardados.`}});
   salvar();modalEscala();
   const nb=$('#escIA');if(nb)nb.innerHTML=`<div class="note small">Pronto: ${n} dia(s) preenchido(s).${extra} Confira a lista abaixo e toque em <b>Salvar escala</b>.</div>`;
